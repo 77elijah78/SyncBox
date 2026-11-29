@@ -31,6 +31,9 @@ namespace SyncBox.ViewModels
         private readonly SettingsService _settingsService;
         private readonly LedSampler _sampler = new();
         private readonly LedRenderSettings _render = new();
+        private readonly AudioEqualizer _equalizer = new();
+        private readonly EqualizerSettings _equalizerSettings = new();
+        private readonly object _eqConfigLock = new();
         private readonly Stopwatch _frameClock = new();
         private readonly int _ownProcessId;
 
@@ -38,8 +41,11 @@ namespace SyncBox.ViewModels
         private ISyncTransport? _transport;
         private CancellationTokenSource? _cancellation;
         private Task? _loop;
+        private CancellationTokenSource? _audioPreviewCancellation;
+        private Task? _audioPreviewLoop;
         private bool _disposed;
         private bool _initialized;
+        private bool _applyingPreset;
         private long _lastNoteMs;
         private bool _ackAutoDisabled;
 
@@ -53,12 +59,14 @@ namespace SyncBox.ViewModels
         [NotifyCanExecuteChangedFor(nameof(StartCommand))]
         [NotifyCanExecuteChangedFor(nameof(StopCommand))]
         [NotifyCanExecuteChangedFor(nameof(ToggleConnectionCommand))]
+        [NotifyCanExecuteChangedFor(nameof(ToggleAudioPreviewCommand))]
         private bool isStreaming;
 
         [ObservableProperty]
         [NotifyCanExecuteChangedFor(nameof(StartCommand))]
         [NotifyCanExecuteChangedFor(nameof(StopCommand))]
         [NotifyCanExecuteChangedFor(nameof(ToggleConnectionCommand))]
+        [NotifyCanExecuteChangedFor(nameof(ToggleAudioPreviewCommand))]
         private bool isBusy;
 
         [ObservableProperty]
@@ -180,6 +188,38 @@ namespace SyncBox.ViewModels
         [ObservableProperty]
         private WindowInfo? selectedWindow;
 
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(SyncModeDescription))]
+        private bool useMusicMode;
+
+        [ObservableProperty]
+        private bool useMicrophone;
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(AudioPreviewButtonText))]
+        private bool isAudioPreview;
+
+        [ObservableProperty]
+        private string audioStatusText = "Ready — press Live preview to test audio, or START to stream to LEDs.";
+
+        [ObservableProperty]
+        private EqualizerVisualModeOption? selectedVisualModeOption;
+
+        [ObservableProperty]
+        private EqualizerPaletteOption? selectedPaletteOption;
+
+        [ObservableProperty]
+        private string selectedEqualizerPreset = EqualizerPresets.FlatName;
+
+        [ObservableProperty]
+        private double audioSensitivity = 1.2;
+
+        [ObservableProperty]
+        private double audioNoiseGate = 0.03;
+
+        [ObservableProperty]
+        private double audioSmoothing = 0.65;
+
         public MainViewModel()
             : this(new SettingsService())
         {
@@ -194,8 +234,37 @@ namespace SyncBox.ViewModels
             AvailableWifiNetworks = new ObservableCollection<WifiNetwork>();
             ActiveWindows = new ObservableCollection<WindowInfo>();
             LedPreviewItems = new ObservableCollection<LedPreviewItem>();
+            EqualizerBands = new ObservableCollection<EqualizerBandViewModel>();
+
+            VisualModeOptions = new[]
+            {
+                new EqualizerVisualModeOption(EqualizerVisualMode.SpectrumBars, "Spectrum bars — symmetric VU climb"),
+                new EqualizerVisualModeOption(EqualizerVisualMode.FrequencyRing, "Frequency ring — 10-band perimeter zones"),
+                new EqualizerVisualModeOption(EqualizerVisualMode.BassPulse, "Bass pulse — beat wave & treble sparkle"),
+                new EqualizerVisualModeOption(EqualizerVisualMode.ScreenAndAudio, "Screen + audio — screen colours with equalized beat")
+            };
+
+            PaletteOptions = new[]
+            {
+                new EqualizerPaletteOption(EqualizerPalette.Neon, "SyncBox Neon (Violet / Magenta / Cyan)"),
+                new EqualizerPaletteOption(EqualizerPalette.ClassicVu, "Classic VU (Green / Amber / Red)"),
+                new EqualizerPaletteOption(EqualizerPalette.Rainbow, "Spectrum Rainbow (Bass Red to High Violet)"),
+                new EqualizerPaletteOption(EqualizerPalette.Fire, "Fire (Ember / Orange / Gold)"),
+                new EqualizerPaletteOption(EqualizerPalette.Ocean, "Ocean (Deep Blue / Cyan / Mint)")
+            };
+
+            EqualizerPresetNames = EqualizerPresets.AllNames;
+
+            foreach (EqualizerBandSpec spec in AudioEqualizer.Bands)
+            {
+                EqualizerBands.Add(new EqualizerBandViewModel(spec, OnBandGainChanged));
+            }
+
+            SelectedVisualModeOption = VisualModeOptions[0];
+            SelectedPaletteOption = PaletteOptions[0];
 
             ApplySettings(_settingsService.Load());
+            UpdateEqualizerBandPaletteColors();
             _sampler.Configure(HorizontalLedCount, VerticalLedCount);
             RebuildPreview();
             RefreshWindows();
@@ -227,6 +296,14 @@ namespace SyncBox.ViewModels
 
         public ObservableCollection<LedPreviewItem> LedPreviewItems { get; }
 
+        public ObservableCollection<EqualizerBandViewModel> EqualizerBands { get; }
+
+        public IReadOnlyList<EqualizerVisualModeOption> VisualModeOptions { get; }
+
+        public IReadOnlyList<EqualizerPaletteOption> PaletteOptions { get; }
+
+        public IReadOnlyList<string> EqualizerPresetNames { get; }
+
         public bool HasWifiNetworks => AvailableWifiNetworks.Count > 0;
 
         public bool HasLanDevices => LanDevices.Count > 0;
@@ -241,6 +318,12 @@ namespace SyncBox.ViewModels
 
         public string TargetFpsText => TargetFps <= 0 ? "Unlimited" : TargetFps + " FPS";
 
+        public string SyncModeDescription => UseMusicMode
+            ? "Equalizes live PC audio across 10 frequency bands and drives the LED ring."
+            : "Captures the screen or an application window and streams its perimeter colours.";
+
+        public string AudioPreviewButtonText => IsAudioPreview ? "Stop preview" : "Live preview";
+
         public string ControllerStatusText => !IsControllerDetected
             ? "No controller found"
             : string.IsNullOrWhiteSpace(ComPort)
@@ -254,6 +337,8 @@ namespace SyncBox.ViewModels
         public bool CanScanWifi() => !IsNetworkBusy && !IsDetecting;
 
         public bool CanFindNetworkDevices() => !IsNetworkBusy && !IsDetecting;
+
+        public bool CanToggleAudioPreview() => !IsStreaming && !IsBusy;
 
         partial void OnHorizontalLedCountChanged(int value)
         {
@@ -283,6 +368,11 @@ namespace SyncBox.ViewModels
         {
             double clamped = Math.Clamp(value, 0.0, 1.0);
             _render.Brightness = clamped;
+            lock (_eqConfigLock)
+            {
+                _equalizerSettings.Brightness = clamped;
+            }
+
             if (clamped != value)
             {
                 GlobalBrightness = clamped;
@@ -293,6 +383,11 @@ namespace SyncBox.ViewModels
         {
             double clamped = Math.Clamp(value, 0.2, 5.0);
             _render.Gamma = clamped;
+            lock (_eqConfigLock)
+            {
+                _equalizerSettings.Gamma = clamped;
+            }
+
             if (clamped != value)
             {
                 Gamma = clamped;
@@ -379,6 +474,118 @@ namespace SyncBox.ViewModels
             }
         }
 
+        partial void OnSelectedVisualModeOptionChanged(EqualizerVisualModeOption? value)
+        {
+            if (value is null)
+            {
+                return;
+            }
+
+            lock (_eqConfigLock)
+            {
+                _equalizerSettings.VisualMode = value.Mode;
+            }
+        }
+
+        partial void OnSelectedPaletteOptionChanged(EqualizerPaletteOption? value)
+        {
+            if (value is null)
+            {
+                return;
+            }
+
+            lock (_eqConfigLock)
+            {
+                _equalizerSettings.Palette = value.Palette;
+            }
+
+            if (_initialized)
+            {
+                UpdateEqualizerBandPaletteColors();
+            }
+        }
+
+        partial void OnSelectedEqualizerPresetChanged(string value)
+        {
+            if (EqualizerPresets.TryGetGains(value, out IReadOnlyList<double> gains))
+            {
+                _applyingPreset = true;
+                try
+                {
+                    int count = Math.Min(EqualizerBands.Count, gains.Count);
+                    for (int i = 0; i < count; i++)
+                    {
+                        EqualizerBands[i].GainDb = gains[i];
+                    }
+                }
+                finally
+                {
+                    _applyingPreset = false;
+                }
+            }
+        }
+
+        partial void OnAudioSensitivityChanged(double value)
+        {
+            double safe = double.IsFinite(value) ? value : 1.2;
+            double clamped = Math.Clamp(safe, 0.2, 4.0);
+            lock (_eqConfigLock)
+            {
+                _equalizerSettings.Sensitivity = clamped;
+            }
+
+            if (clamped != value)
+            {
+                AudioSensitivity = clamped;
+            }
+        }
+
+        partial void OnAudioNoiseGateChanged(double value)
+        {
+            double safe = double.IsFinite(value) ? value : 0.03;
+            double clamped = Math.Clamp(safe, 0.0, 0.25);
+            lock (_eqConfigLock)
+            {
+                _equalizerSettings.NoiseGate = clamped;
+            }
+
+            if (clamped != value)
+            {
+                AudioNoiseGate = clamped;
+            }
+        }
+
+        partial void OnAudioSmoothingChanged(double value)
+        {
+            double safe = double.IsFinite(value) ? value : 0.65;
+            double clamped = Math.Clamp(safe, 0.0, 0.95);
+            lock (_eqConfigLock)
+            {
+                _equalizerSettings.Smoothing = clamped;
+            }
+
+            if (clamped != value)
+            {
+                AudioSmoothing = clamped;
+            }
+        }
+
+        partial void OnUseMicrophoneChanged(bool value) => _equalizer.RequestReset();
+
+        private void OnBandGainChanged(int index, double gainDb)
+        {
+            lock (_eqConfigLock)
+            {
+                _equalizerSettings.SetBandGainDb(index, gainDb);
+            }
+
+            if (!_applyingPreset && _initialized &&
+                !string.Equals(SelectedEqualizerPreset, EqualizerPresets.CustomName, StringComparison.Ordinal))
+            {
+                SelectedEqualizerPreset = EqualizerPresets.CustomName;
+            }
+        }
+
         partial void OnUseWifiChanged(bool value)
         {
             if (value && RequireAck)
@@ -416,52 +623,101 @@ namespace SyncBox.ViewModels
 
         private void ApplySettings(AppSettings settings)
         {
-            UseGpu = settings.UseGpu;
-            UseWifi = settings.UseWifi;
-            CaptureWholeDesktop = settings.CaptureWholeDesktop;
-            IsCinematicMode = settings.IsCinematicMode;
-            RequireAck = settings.RequireAck;
-            AutoDetectWifi = settings.AutoDetectWifi;
-            AutoFindOnNetwork = settings.AutoFindOnNetwork;
-            WifiPassword = settings.WifiPassword;
-            HorizontalLedCount = LedLimits.Clamp(settings.HorizontalLedCount);
-            VerticalLedCount = LedLimits.Clamp(settings.VerticalLedCount);
-            ComPort = settings.ComPort;
-            IpAddress = settings.IpAddress;
-            Port = LedLimits.IsValidPort(settings.Port) ? settings.Port : 1234;
-            GlobalBrightness = Math.Clamp(settings.Brightness, 0.0, 1.0);
-            Gamma = Math.Clamp(settings.Gamma, 0.2, 5.0);
-            Saturation = Math.Clamp(settings.Saturation, 0.0, 3.0);
-            Smoothing = Math.Clamp(settings.Smoothing, 0.0, 0.98);
-            BarThreshold = Math.Clamp(settings.BarThreshold, 0.0, 0.5);
-            AverageSize = Math.Clamp(settings.AverageSize, 1, 5);
-            TargetFps = Math.Clamp(settings.TargetFps, 0, 240);
+            AppSettings sanitized = settings.Sanitized();
+            UseGpu = sanitized.UseGpu;
+            UseWifi = sanitized.UseWifi;
+            CaptureWholeDesktop = sanitized.CaptureWholeDesktop;
+            IsCinematicMode = sanitized.IsCinematicMode;
+            RequireAck = sanitized.RequireAck;
+            AutoDetectWifi = sanitized.AutoDetectWifi;
+            AutoFindOnNetwork = sanitized.AutoFindOnNetwork;
+            WifiPassword = sanitized.WifiPassword;
+            HorizontalLedCount = LedLimits.Clamp(sanitized.HorizontalLedCount);
+            VerticalLedCount = LedLimits.Clamp(sanitized.VerticalLedCount);
+            ComPort = sanitized.ComPort;
+            IpAddress = sanitized.IpAddress;
+            Port = LedLimits.IsValidPort(sanitized.Port) ? sanitized.Port : 1234;
+            GlobalBrightness = Math.Clamp(sanitized.Brightness, 0.0, 1.0);
+            Gamma = Math.Clamp(sanitized.Gamma, 0.2, 5.0);
+            Saturation = Math.Clamp(sanitized.Saturation, 0.0, 3.0);
+            Smoothing = Math.Clamp(sanitized.Smoothing, 0.0, 0.98);
+            BarThreshold = Math.Clamp(sanitized.BarThreshold, 0.0, 0.5);
+            AverageSize = Math.Clamp(sanitized.AverageSize, 1, 5);
+            TargetFps = Math.Clamp(sanitized.TargetFps, 0, 240);
+
+            UseMusicMode = sanitized.UseMusicMode;
+            UseMicrophone = sanitized.UseMicrophone;
+            AudioSensitivity = sanitized.AudioSensitivity;
+            AudioNoiseGate = sanitized.AudioNoiseGate;
+            AudioSmoothing = sanitized.AudioSmoothing;
+
+            SelectedVisualModeOption = VisualModeOptions.FirstOrDefault(o => o.Mode == sanitized.EqualizerMode)
+                ?? VisualModeOptions[0];
+            SelectedPaletteOption = PaletteOptions.FirstOrDefault(o => o.Palette == sanitized.EqualizerPalette)
+                ?? PaletteOptions[0];
+
+            _applyingPreset = true;
+            try
+            {
+                SelectedEqualizerPreset = sanitized.EqualizerPreset;
+                for (int i = 0; i < EqualizerBands.Count && i < sanitized.EqualizerBandGains.Length; i++)
+                {
+                    EqualizerBands[i].GainDb = sanitized.EqualizerBandGains[i];
+                }
+            }
+            finally
+            {
+                _applyingPreset = false;
+            }
         }
 
-        private AppSettings CaptureSettings() => new()
+        private AppSettings CaptureSettings()
         {
-            UseGpu = UseGpu,
-            UseWifi = UseWifi,
-            CaptureWholeDesktop = CaptureWholeDesktop,
-            IsCinematicMode = IsCinematicMode,
-            RequireAck = RequireAck,
-            AutoDetectWifi = AutoDetectWifi,
-            AutoFindOnNetwork = AutoFindOnNetwork,
-            WifiPassword = WifiPassword,
-            HorizontalLedCount = HorizontalLedCount,
-            VerticalLedCount = VerticalLedCount,
-            ComPort = ComPort,
-            BaudRate = LedLimits.FixedBaudRate,
-            IpAddress = IpAddress,
-            Port = Port,
-            Brightness = GlobalBrightness,
-            Gamma = Gamma,
-            Saturation = Saturation,
-            Smoothing = Smoothing,
-            BarThreshold = BarThreshold,
-            AverageSize = AverageSize,
-            TargetFps = TargetFps
-        };
+            double[] gains;
+            EqualizerVisualMode mode;
+            EqualizerPalette palette;
+
+            lock (_eqConfigLock)
+            {
+                gains = _equalizerSettings.ExportBandGains();
+                mode = _equalizerSettings.VisualMode;
+                palette = _equalizerSettings.Palette;
+            }
+
+            return new AppSettings
+            {
+                UseGpu = UseGpu,
+                UseWifi = UseWifi,
+                CaptureWholeDesktop = CaptureWholeDesktop,
+                IsCinematicMode = IsCinematicMode,
+                RequireAck = RequireAck,
+                AutoDetectWifi = AutoDetectWifi,
+                AutoFindOnNetwork = AutoFindOnNetwork,
+                WifiPassword = WifiPassword,
+                HorizontalLedCount = HorizontalLedCount,
+                VerticalLedCount = VerticalLedCount,
+                ComPort = ComPort,
+                BaudRate = LedLimits.FixedBaudRate,
+                IpAddress = IpAddress,
+                Port = Port,
+                Brightness = GlobalBrightness,
+                Gamma = Gamma,
+                Saturation = Saturation,
+                Smoothing = Smoothing,
+                BarThreshold = BarThreshold,
+                AverageSize = AverageSize,
+                TargetFps = TargetFps,
+                UseMusicMode = UseMusicMode,
+                UseMicrophone = UseMicrophone,
+                EqualizerMode = mode,
+                EqualizerPalette = palette,
+                EqualizerPreset = SelectedEqualizerPreset,
+                AudioSensitivity = AudioSensitivity,
+                AudioNoiseGate = AudioNoiseGate,
+                AudioSmoothing = AudioSmoothing,
+                EqualizerBandGains = gains
+            };
+        }
 
         private readonly struct DetectionOutcome
         {
@@ -935,9 +1191,11 @@ namespace SyncBox.ViewModels
             }
 
             _ackAutoDisabled = false;
+            StopAudioPreview(waitForExit: true);
             SwapAckSignal();
             _sampler.Configure(HorizontalLedCount, VerticalLedCount);
             _sampler.RequestReset();
+            _equalizer.RequestReset();
 
             var cancellation = new CancellationTokenSource();
             _cancellation = cancellation;
@@ -974,9 +1232,35 @@ namespace SyncBox.ViewModels
 
         private void SwapAckSignal() => _ackSignal = new SemaphoreSlim(0, 1);
 
+        private IScreenSource OpenScreenSource()
+        {
+            if (UseGpu)
+            {
+                try
+                {
+                    var gpu = new GpuScreenCapture();
+                    Post(() => CaptureInfo = DescribeSource(gpu));
+                    return gpu;
+                }
+                catch (Exception ex)
+                {
+                    Post(() =>
+                    {
+                        UseGpu = false;
+                        Message($"GPU capture unavailable ({ex.Message}). Falling back to CPU capture.", isError: true);
+                    });
+                }
+            }
+
+            var cpu = new CpuScreenCapture();
+            Post(() => CaptureInfo = DescribeSource(cpu));
+            return cpu;
+        }
+
         private void RunCaptureLoop(CancellationToken token)
         {
             IScreenSource? source = null;
+            IAudioSource? audioSource = null;
             ISyncTransport? transport = _transport;
 
             try
@@ -986,33 +1270,16 @@ namespace SyncBox.ViewModels
                     throw new InvalidOperationException("The device connection is closed.");
                 }
 
-                if (UseGpu)
-                {
-                    try
-                    {
-                        source = new GpuScreenCapture();
-                    }
-                    catch (Exception ex)
-                    {
-                        Post(() =>
-                        {
-                            UseGpu = false;
-                            Message($"GPU capture unavailable ({ex.Message}). Falling back to CPU capture.", isError: true);
-                        });
-                        source = new CpuScreenCapture();
-                    }
-                }
-                else
-                {
-                    source = new CpuScreenCapture();
-                }
-
-                Post(() => CaptureInfo = DescribeSource(source!));
-
                 int ledCount = _sampler.LedCount;
                 var pixels = new byte[ledCount * 3];
+                var screenPixels = new byte[ledCount * 3];
                 var frame = new byte[LedProtocol.FrameSize(ledCount)];
                 var settings = _render.Clone();
+                var screenRawSettings = _render.Clone();
+                var eqSettings = new EqualizerSettings();
+                var audioScratch = new float[4096];
+                var bandLevels = new double[AudioEqualizer.BandCount];
+                var peakLevels = new double[AudioEqualizer.BandCount];
 
                 int frames = 0;
                 int missedAcks = 0;
@@ -1020,16 +1287,20 @@ namespace SyncBox.ViewModels
                 long lastPreview = 0;
                 long nextFrameDueMs = 0;
                 bool ackEnabled = RequireAck;
+                bool metersActive = false;
                 string? lastTransportError = null;
 
                 while (!token.IsCancellationRequested)
                 {
-                    int desiredLedCount = (HorizontalLedCount + VerticalLedCount) * 2;
+                    int hCount = HorizontalLedCount;
+                    int vCount = VerticalLedCount;
+                    int desiredLedCount = (hCount + vCount) * 2;
                     if (desiredLedCount != ledCount)
                     {
-                        _sampler.Configure(HorizontalLedCount, VerticalLedCount);
+                        _sampler.Configure(hCount, vCount);
                         ledCount = _sampler.LedCount;
                         pixels = new byte[ledCount * 3];
+                        screenPixels = new byte[ledCount * 3];
                         frame = new byte[LedProtocol.FrameSize(ledCount)];
                         _sampler.RequestReset();
                         Post(() => Message($"Layout is now {ledCount} LEDs ({frame.Length} bytes per frame)."));
@@ -1042,63 +1313,175 @@ namespace SyncBox.ViewModels
                     }
 
                     settings.CopyFrom(_render);
-                    CaptureRegion region = ResolveRegion();
-
-                    if (source.TryBeginFrame(out CapturedSurface[] surfaces))
+                    lock (_eqConfigLock)
                     {
-                        if (_sampler.Sample(surfaces, region, settings, pixels))
+                        eqSettings.CopyFrom(_equalizerSettings);
+                    }
+
+                    bool musicMode = UseMusicMode;
+                    bool needScreen = !musicMode || eqSettings.VisualMode == EqualizerVisualMode.ScreenAndAudio;
+                    bool frameProduced = false;
+
+                    if (needScreen && source is null)
+                    {
+                        source = OpenScreenSource();
+                    }
+
+                    if (musicMode)
+                    {
+                        AudioCaptureKind desiredKind = UseMicrophone
+                            ? AudioCaptureKind.Microphone
+                            : AudioCaptureKind.SystemLoopback;
+
+                        if (audioSource is not null && audioSource.Kind != desiredKind)
                         {
-                            LedProtocol.WriteFrame(frame, LedFrameKind.Pixels, ledCount, pixels);
-                            transport.Send(frame);
-                            frames++;
+                            audioSource.Dispose();
+                            audioSource = null;
+                            _equalizer.Reset();
+                        }
 
-                            string? transportError = transport.LastError;
-                            if (!string.IsNullOrEmpty(transportError) &&
-                                !string.Equals(transportError, lastTransportError, StringComparison.Ordinal))
+                        if (audioSource is null)
+                        {
+                            audioSource = new WasapiAudioCapture(desiredKind);
+                            string endpointLabel = $"Streaming {audioSource.Name} ({audioSource.SampleRate / 1000.0:0.#} kHz)";
+                            Post(() => AudioStatusText = endpointLabel);
+                        }
+
+                        while (true)
+                        {
+                            int read = audioSource.ReadSamples(audioScratch);
+                            if (read <= 0)
                             {
-                                lastTransportError = transportError;
-                                Post(() => Message(transportError, isError: true));
+                                break;
                             }
 
-                            if (ackEnabled)
-                            {
-                                if (_ackSignal.Wait(AckTimeoutMs))
-                                {
-                                    missedAcks = 0;
-                                }
-                                else if (++missedAcks >= MaxConsecutiveAckMisses && !_ackAutoDisabled)
-                                {
-                                    _ackAutoDisabled = true;
-                                    Post(() =>
-                                    {
-                                        RequireAck = false;
-                                        Message("The controller stopped acknowledging frames, so ACK waiting was turned off. Expected the letter O after every frame.", isError: true);
-                                    });
-                                }
-                            }
+                            _equalizer.PushSamples(audioScratch.AsSpan(0, read));
+                        }
 
-                            long clock = _frameClock.ElapsedMilliseconds;
-                            if (clock - lastPreview >= PreviewIntervalMs)
+                        string? audioError = audioSource.LastError;
+                        if (!string.IsNullOrEmpty(audioError))
+                        {
+                            throw new InvalidOperationException(audioError);
+                        }
+
+                        _equalizer.Analyze(audioSource.SampleRate, eqSettings, bandLevels, peakLevels);
+
+                        bool haveScreenColors = false;
+                        if (eqSettings.VisualMode == EqualizerVisualMode.ScreenAndAudio && source is not null)
+                        {
+                            screenRawSettings.CopyFrom(settings);
+                            screenRawSettings.Brightness = 1.0;
+                            screenRawSettings.Gamma = 1.0;
+                            CaptureRegion region = ResolveRegion();
+                            if (source.TryBeginFrame(out CapturedSurface[] surfaces))
                             {
-                                lastPreview = clock;
-                                byte[] snapshot = (byte[])pixels.Clone();
-                                Post(() => UpdatePreview(snapshot));
+                                haveScreenColors = _sampler.Sample(surfaces, region, screenRawSettings, screenPixels);
+                                source.EndFrame();
                             }
                         }
 
-                        source.EndFrame();
+                        _equalizer.RenderLeds(
+                            hCount,
+                            vCount,
+                            bandLevels,
+                            peakLevels,
+                            eqSettings,
+                            haveScreenColors ? screenPixels : ReadOnlySpan<byte>.Empty,
+                            pixels);
+
+                        frameProduced = true;
+                        metersActive = true;
                     }
                     else
                     {
-                        string? failure = source.LastError;
-                        if (!string.IsNullOrEmpty(failure))
+                        if (audioSource is not null)
                         {
-                            Post(() => Message(failure, isError: true));
+                            audioSource.Dispose();
+                            audioSource = null;
                         }
 
-                        if (token.WaitHandle.WaitOne(CaptureRetryDelayMs))
+                        if (metersActive)
                         {
-                            break;
+                            metersActive = false;
+                            Post(() =>
+                            {
+                                ClearEqualizerMeters();
+                                AudioStatusText = "Ready — press Live preview to test audio, or START to stream to LEDs.";
+                            });
+                        }
+
+                        CaptureRegion region = ResolveRegion();
+                        if (source!.TryBeginFrame(out CapturedSurface[] surfaces))
+                        {
+                            frameProduced = _sampler.Sample(surfaces, region, settings, pixels);
+                            source.EndFrame();
+                        }
+                        else
+                        {
+                            string? failure = source.LastError;
+                            if (!string.IsNullOrEmpty(failure))
+                            {
+                                Post(() => Message(failure, isError: true));
+                            }
+
+                            if (token.WaitHandle.WaitOne(CaptureRetryDelayMs))
+                            {
+                                break;
+                            }
+                        }
+                    }
+
+                    if (frameProduced)
+                    {
+                        LedProtocol.WriteFrame(frame, LedFrameKind.Pixels, ledCount, pixels);
+                        transport.Send(frame);
+                        frames++;
+
+                        string? transportError = transport.LastError;
+                        if (!string.IsNullOrEmpty(transportError) &&
+                            !string.Equals(transportError, lastTransportError, StringComparison.Ordinal))
+                        {
+                            lastTransportError = transportError;
+                            Post(() => Message(transportError, isError: true));
+                        }
+
+                        if (ackEnabled)
+                        {
+                            if (_ackSignal.Wait(AckTimeoutMs))
+                            {
+                                missedAcks = 0;
+                            }
+                            else if (++missedAcks >= MaxConsecutiveAckMisses && !_ackAutoDisabled)
+                            {
+                                _ackAutoDisabled = true;
+                                Post(() =>
+                                {
+                                    RequireAck = false;
+                                    Message("The controller stopped acknowledging frames, so ACK waiting was turned off. Expected the letter O after every frame.", isError: true);
+                                });
+                            }
+                        }
+
+                        long clock = _frameClock.ElapsedMilliseconds;
+                        if (clock - lastPreview >= PreviewIntervalMs)
+                        {
+                            lastPreview = clock;
+                            byte[] snapshot = (byte[])pixels.Clone();
+                            if (musicMode)
+                            {
+                                double[] bandsCopy = (double[])bandLevels.Clone();
+                                double[] peaksCopy = (double[])peakLevels.Clone();
+                                EqualizerPalette palette = eqSettings.Palette;
+                                Post(() =>
+                                {
+                                    UpdatePreview(snapshot);
+                                    UpdateEqualizerMeters(bandsCopy, peaksCopy, palette);
+                                });
+                            }
+                            else
+                            {
+                                Post(() => UpdatePreview(snapshot));
+                            }
                         }
                     }
 
@@ -1111,10 +1494,10 @@ namespace SyncBox.ViewModels
                         Post(() => Fps = value);
                     }
 
-                    int limit = TargetFps;
+                    int limit = TargetFps > 0 ? TargetFps : (musicMode ? 120 : 0);
                     if (limit > 0)
                     {
-                        long interval = 1000 / limit;
+                        long interval = Math.Max(1, 1000 / limit);
                         if (nextFrameDueMs == 0)
                         {
                             nextFrameDueMs = elapsed;
@@ -1150,6 +1533,7 @@ namespace SyncBox.ViewModels
             }
             finally
             {
+                audioSource?.Dispose();
                 source?.Dispose();
 
                 string? transportError = transport?.LastError;
@@ -1160,6 +1544,8 @@ namespace SyncBox.ViewModels
 
                 Post(() =>
                 {
+                    ClearEqualizerMeters();
+                    AudioStatusText = "Ready — press Live preview to test audio, or START to stream to LEDs.";
                     IsStreaming = false;
                     IsBusy = false;
                     Fps = 0;
@@ -1240,6 +1626,235 @@ namespace SyncBox.ViewModels
         }
 
         [RelayCommand]
+        private void ResetEqualizer()
+        {
+            var defaults = new AppSettings();
+            _applyingPreset = true;
+            try
+            {
+                SelectedEqualizerPreset = EqualizerPresets.FlatName;
+                for (int i = 0; i < EqualizerBands.Count; i++)
+                {
+                    EqualizerBands[i].GainDb = 0.0;
+                }
+            }
+            finally
+            {
+                _applyingPreset = false;
+            }
+
+            AudioSensitivity = defaults.AudioSensitivity;
+            AudioNoiseGate = defaults.AudioNoiseGate;
+            AudioSmoothing = defaults.AudioSmoothing;
+            _equalizer.RequestReset();
+            Message("Equalizer reset to flat response.");
+        }
+
+        [RelayCommand(CanExecute = nameof(CanToggleAudioPreview))]
+        private void ToggleAudioPreview()
+        {
+            if (IsAudioPreview)
+            {
+                StopAudioPreview(waitForExit: false);
+                AudioStatusText = "Audio preview stopped.";
+                return;
+            }
+
+            if (IsStreaming || IsBusy)
+            {
+                return;
+            }
+
+            StopAudioPreview(waitForExit: true);
+            _equalizer.RequestReset();
+
+            var cts = new CancellationTokenSource();
+            _audioPreviewCancellation = cts;
+            IsAudioPreview = true;
+            AudioStatusText = "Opening Windows audio endpoint...";
+            _audioPreviewLoop = Task.Run(() => RunAudioPreviewLoop(cts.Token), cts.Token);
+        }
+
+        private void StopAudioPreview(bool waitForExit)
+        {
+            CancellationTokenSource? cts = _audioPreviewCancellation;
+            Task? loop = _audioPreviewLoop;
+            _audioPreviewCancellation = null;
+            _audioPreviewLoop = null;
+
+            if (cts is not null)
+            {
+                try
+                {
+                    cts.Cancel();
+                }
+                catch (ObjectDisposedException)
+                {
+                }
+            }
+
+            if (waitForExit && loop is not null)
+            {
+                try
+                {
+                    loop.Wait(TimeSpan.FromMilliseconds(800));
+                }
+                catch
+                {
+                }
+            }
+
+            cts?.Dispose();
+            IsAudioPreview = false;
+            ClearEqualizerMeters();
+        }
+
+        private void RunAudioPreviewLoop(CancellationToken token)
+        {
+            IAudioSource? audioSource = null;
+            var scratch = new float[4096];
+            var bandLevels = new double[AudioEqualizer.BandCount];
+            var peakLevels = new double[AudioEqualizer.BandCount];
+            var eqSettings = new EqualizerSettings();
+
+            try
+            {
+                while (!token.IsCancellationRequested)
+                {
+                    AudioCaptureKind desiredKind = UseMicrophone
+                        ? AudioCaptureKind.Microphone
+                        : AudioCaptureKind.SystemLoopback;
+
+                    if (audioSource is not null && audioSource.Kind != desiredKind)
+                    {
+                        audioSource.Dispose();
+                        audioSource = null;
+                        _equalizer.Reset();
+                    }
+
+                    if (audioSource is null)
+                    {
+                        audioSource = new WasapiAudioCapture(desiredKind);
+                        string label = $"Previewing {audioSource.Name} ({audioSource.SampleRate / 1000.0:0.#} kHz)";
+                        Post(() => AudioStatusText = label);
+                    }
+
+                    while (true)
+                    {
+                        int read = audioSource.ReadSamples(scratch);
+                        if (read <= 0)
+                        {
+                            break;
+                        }
+
+                        _equalizer.PushSamples(scratch.AsSpan(0, read));
+                    }
+
+                    string? audioError = audioSource.LastError;
+                    if (!string.IsNullOrEmpty(audioError))
+                    {
+                        throw new InvalidOperationException(audioError);
+                    }
+
+                    lock (_eqConfigLock)
+                    {
+                        eqSettings.CopyFrom(_equalizerSettings);
+                    }
+
+                    int hCount = HorizontalLedCount;
+                    int vCount = VerticalLedCount;
+                    int ledCount = (hCount + vCount) * 2;
+                    var pixels = new byte[ledCount * 3];
+
+                    _equalizer.Analyze(audioSource.SampleRate, eqSettings, bandLevels, peakLevels);
+                    _equalizer.RenderLeds(hCount, vCount, bandLevels, peakLevels, eqSettings, ReadOnlySpan<byte>.Empty, pixels);
+
+                    double[] bandsCopy = (double[])bandLevels.Clone();
+                    double[] peaksCopy = (double[])peakLevels.Clone();
+                    EqualizerPalette palette = eqSettings.Palette;
+
+                    Post(() =>
+                    {
+                        UpdatePreview(pixels);
+                        UpdateEqualizerMeters(bandsCopy, peaksCopy, palette);
+                    });
+
+                    if (token.WaitHandle.WaitOne(33))
+                    {
+                        break;
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                Post(() =>
+                {
+                    IsAudioPreview = false;
+                    ClearEqualizerMeters();
+                    AudioStatusText = "Audio preview unavailable: " + ex.Message;
+                    Message(AudioStatusText, isError: true);
+                });
+            }
+            finally
+            {
+                audioSource?.Dispose();
+            }
+        }
+
+        private void UpdateEqualizerMeters(double[] levels, double[] peaks, EqualizerPalette palette)
+        {
+            int count = Math.Min(EqualizerBands.Count, Math.Min(levels.Length, peaks.Length));
+            for (int i = 0; i < count; i++)
+            {
+                double pos = count <= 1 ? 0.5 : (double)i / (count - 1);
+                Color color = SamplePaletteSrgb(palette, pos, Math.Max(0.35, levels[i]));
+                EqualizerBands[i].UpdateMeter(levels[i], peaks[i], color);
+            }
+        }
+
+        private void ClearEqualizerMeters()
+        {
+            EqualizerPalette palette = SelectedPaletteOption?.Palette ?? EqualizerPalette.Neon;
+            int count = EqualizerBands.Count;
+            for (int i = 0; i < count; i++)
+            {
+                double pos = count <= 1 ? 0.5 : (double)i / (count - 1);
+                Color color = SamplePaletteSrgb(palette, pos, 0.45);
+                EqualizerBands[i].UpdateMeter(0.0, 0.0, color);
+            }
+        }
+
+        private void UpdateEqualizerBandPaletteColors()
+        {
+            EqualizerPalette palette = SelectedPaletteOption?.Palette ?? EqualizerPalette.Neon;
+            int count = EqualizerBands.Count;
+            for (int i = 0; i < count; i++)
+            {
+                double pos = count <= 1 ? 0.5 : (double)i / (count - 1);
+                Color color = SamplePaletteSrgb(palette, pos, 0.6);
+                EqualizerBands[i].SetAccentColor(color);
+            }
+        }
+
+        private static Color SamplePaletteSrgb(EqualizerPalette palette, double position, double intensity)
+        {
+            AudioEqualizer.EvaluatePalette(palette, position, intensity, out double rLin, out double gLin, out double bLin);
+            return Color.FromRgb(LinearToSrgbByte(rLin), LinearToSrgbByte(gLin), LinearToSrgbByte(bLin));
+        }
+
+        private static byte LinearToSrgbByte(double linear)
+        {
+            double clamped = Math.Clamp(linear, 0.0, 1.0);
+            double encoded = clamped <= 0.0031308
+                ? clamped * 12.92
+                : (1.055 * Math.Pow(clamped, 1.0 / 2.4)) - 0.055;
+            return (byte)Math.Clamp((int)Math.Round(encoded * 255.0), 0, 255);
+        }
+
+        [RelayCommand]
         private void ResetSmoothing() => _sampler.RequestReset();
 
         [RelayCommand]
@@ -1288,6 +1903,7 @@ namespace SyncBox.ViewModels
             }
 
             _disposed = true;
+            StopAudioPreview(waitForExit: true);
             CancelLoop();
 
             try
@@ -1338,6 +1954,130 @@ namespace SyncBox.ViewModels
                 Brush.Color = color;
                 OnPropertyChanged(nameof(Brush));
             }
+        }
+    }
+
+    public sealed class EqualizerVisualModeOption
+    {
+        public EqualizerVisualModeOption(EqualizerVisualMode mode, string displayName)
+        {
+            Mode = mode;
+            DisplayName = displayName;
+        }
+
+        public EqualizerVisualMode Mode { get; }
+
+        public string DisplayName { get; }
+
+        public override string ToString() => DisplayName;
+    }
+
+    public sealed class EqualizerPaletteOption
+    {
+        public EqualizerPaletteOption(EqualizerPalette palette, string displayName)
+        {
+            Palette = palette;
+            DisplayName = displayName;
+        }
+
+        public EqualizerPalette Palette { get; }
+
+        public string DisplayName { get; }
+
+        public override string ToString() => DisplayName;
+    }
+
+    public sealed class EqualizerBandViewModel : ObservableObject
+    {
+        public const double MaxMeterPixels = 96.0;
+
+        private readonly Action<int, double> _onGainChanged;
+        private double _gainDb;
+        private double _level;
+        private double _peak;
+
+        public EqualizerBandViewModel(EqualizerBandSpec spec, Action<int, double> onGainChanged)
+        {
+            Index = spec.Index;
+            FrequencyLabel = spec.Label;
+            Description = spec.Description;
+            _onGainChanged = onGainChanged;
+            BarBrush = new SolidColorBrush(Color.FromRgb(168, 85, 247));
+        }
+
+        public int Index { get; }
+
+        public string FrequencyLabel { get; }
+
+        public string Description { get; }
+
+        public SolidColorBrush BarBrush { get; }
+
+        public double GainDb
+        {
+            get => _gainDb;
+            set
+            {
+                double safe = double.IsFinite(value) ? value : 0.0;
+                double clamped = Math.Round(Math.Clamp(safe, EqualizerSettings.MinGainDb, EqualizerSettings.MaxGainDb), 1);
+                if (SetProperty(ref _gainDb, clamped))
+                {
+                    OnPropertyChanged(nameof(GainText));
+                    _onGainChanged(Index, clamped);
+                }
+            }
+        }
+
+        public string GainText => _gainDb > 0.05
+            ? $"+{_gainDb:0}"
+            : _gainDb < -0.05
+                ? $"{_gainDb:0}"
+                : "0";
+
+        public double Level => _level;
+
+        public double Peak => _peak;
+
+        public double BarHeight => Math.Round(_level * MaxMeterPixels, 1);
+
+        public Thickness PeakMargin => new(
+            2,
+            0,
+            2,
+            Math.Clamp(Math.Round(_peak * (MaxMeterPixels - 3.0), 1), 0.0, MaxMeterPixels - 3.0));
+
+        public Visibility PeakVisibility => _peak > 0.02 ? Visibility.Visible : Visibility.Collapsed;
+
+        public void SetAccentColor(Color color)
+        {
+            if (BarBrush.Color != color)
+            {
+                BarBrush.Color = color;
+                OnPropertyChanged(nameof(BarBrush));
+            }
+        }
+
+        public void UpdateMeter(double level, double peak, Color color)
+        {
+            double clampedLevel = Math.Clamp(level, 0.0, 1.0);
+            double clampedPeak = Math.Clamp(peak, 0.0, 1.0);
+
+            if (Math.Abs(_level - clampedLevel) > 0.002)
+            {
+                _level = clampedLevel;
+                OnPropertyChanged(nameof(Level));
+                OnPropertyChanged(nameof(BarHeight));
+            }
+
+            if (Math.Abs(_peak - clampedPeak) > 0.002)
+            {
+                _peak = clampedPeak;
+                OnPropertyChanged(nameof(Peak));
+                OnPropertyChanged(nameof(PeakMargin));
+                OnPropertyChanged(nameof(PeakVisibility));
+            }
+
+            SetAccentColor(color);
         }
     }
 }

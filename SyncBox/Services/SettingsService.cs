@@ -50,6 +50,24 @@ namespace SyncBox.Services
 
         public int TargetFps { get; set; } = 60;
 
+        public bool UseMusicMode { get; set; }
+
+        public bool UseMicrophone { get; set; }
+
+        public EqualizerVisualMode EqualizerMode { get; set; } = EqualizerVisualMode.SpectrumBars;
+
+        public EqualizerPalette EqualizerPalette { get; set; } = EqualizerPalette.Neon;
+
+        public string EqualizerPreset { get; set; } = EqualizerPresets.FlatName;
+
+        public double AudioSensitivity { get; set; } = 1.2;
+
+        public double AudioNoiseGate { get; set; } = 0.03;
+
+        public double AudioSmoothing { get; set; } = 0.65;
+
+        public double[] EqualizerBandGains { get; set; } = new double[AudioEqualizer.BandCount];
+
         public AppSettings Sanitized()
         {
             HorizontalLedCount = LedLimits.Clamp(HorizontalLedCount);
@@ -69,6 +87,54 @@ namespace SyncBox.Services
             if (WifiPassword.Length > 128)
             {
                 WifiPassword = WifiPassword[..128];
+            }
+
+            if (!Enum.IsDefined(typeof(EqualizerVisualMode), EqualizerMode))
+            {
+                EqualizerMode = EqualizerVisualMode.SpectrumBars;
+            }
+
+            if (!Enum.IsDefined(typeof(EqualizerPalette), EqualizerPalette))
+            {
+                EqualizerPalette = EqualizerPalette.Neon;
+            }
+
+            AudioSensitivity = double.IsFinite(AudioSensitivity) ? Math.Clamp(AudioSensitivity, 0.2, 4.0) : 1.2;
+            AudioNoiseGate = double.IsFinite(AudioNoiseGate) ? Math.Clamp(AudioNoiseGate, 0.0, 0.25) : 0.03;
+            AudioSmoothing = double.IsFinite(AudioSmoothing) ? Math.Clamp(AudioSmoothing, 0.0, 0.95) : 0.65;
+
+            var normalizedBands = new double[AudioEqualizer.BandCount];
+            if (EqualizerBandGains is not null)
+            {
+                int copyCount = Math.Min(AudioEqualizer.BandCount, EqualizerBandGains.Length);
+                for (int i = 0; i < copyCount; i++)
+                {
+                    double gain = EqualizerBandGains[i];
+                    normalizedBands[i] = double.IsFinite(gain)
+                        ? Math.Clamp(gain, EqualizerSettings.MinGainDb, EqualizerSettings.MaxGainDb)
+                        : 0.0;
+                }
+            }
+
+            EqualizerBandGains = normalizedBands;
+
+            string preset = (EqualizerPreset ?? string.Empty).Trim();
+            if (EqualizerPresets.TryGetGains(preset, out _))
+            {
+                foreach (EqualizerPresetDefinition def in EqualizerPresets.BuiltIn)
+                {
+                    if (string.Equals(def.Name, preset, StringComparison.OrdinalIgnoreCase))
+                    {
+                        preset = def.Name;
+                        break;
+                    }
+                }
+
+                EqualizerPreset = preset;
+            }
+            else
+            {
+                EqualizerPreset = EqualizerPresets.CustomName;
             }
 
             return this;

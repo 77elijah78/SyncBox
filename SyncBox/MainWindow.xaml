@@ -1,4 +1,4 @@
-﻿<Window x:Class="SyncBox.MainWindow"
+<Window x:Class="SyncBox.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:SyncBox"
@@ -46,7 +46,7 @@
                 </Border>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="SYNCBOX" FontSize="21" FontWeight="Black" />
-                    <TextBlock Text="Screen-to-LED synchronization" FontSize="11"
+                    <TextBlock Text="Screen &amp; music-to-LED synchronization" FontSize="11"
                                Foreground="{StaticResource SyncFaintBrush}" />
                 </StackPanel>
             </StackPanel>
@@ -66,6 +66,23 @@
             <TabItem Header="DASHBOARD" Style="{StaticResource SyncTabItem}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
                     <StackPanel>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <ContentControl Style="{StaticResource SectionHeader}" Content="SYNC MODE" />
+                                <UniformGrid Columns="2" Height="40">
+                                    <RadioButton Content="SCREEN SYNC" Margin="0,0,4,0"
+                                                 Style="{StaticResource SegmentedToggle}"
+                                                 IsChecked="{Binding UseMusicMode, Converter={StaticResource InverseBool}}" />
+                                    <RadioButton Content="MUSIC EQUALIZER" Margin="4,0,0,0"
+                                                 Style="{StaticResource SegmentedToggle}"
+                                                 IsChecked="{Binding UseMusicMode}" />
+                                </UniformGrid>
+                                <TextBlock Text="{Binding SyncModeDescription, Mode=OneWay}" FontSize="11" Margin="0,10,0,0"
+                                           Foreground="{StaticResource SyncFaintBrush}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
 
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
@@ -308,6 +325,213 @@
                 </ScrollViewer>
             </TabItem>
 
+            <TabItem Header="EQUALIZER" Style="{StaticResource SyncTabItem}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
+                    <StackPanel>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ContentControl Style="{StaticResource SectionHeader}" Content="SPECTRUM ANALYZER"
+                                                    VerticalAlignment="Center" Margin="0" />
+                                    <Button x:Name="AudioPreviewButton" Grid.Column="1"
+                                            Content="{Binding AudioPreviewButtonText, Mode=OneWay}"
+                                            Height="32" MinHeight="32" MinWidth="108" Padding="12,5"
+                                            Command="{Binding ToggleAudioPreviewCommand}"
+                                            ToolTip="Preview live audio on the spectrum bars and LED ring without needing a connected controller." />
+                                </Grid>
+
+                                <Border Background="{StaticResource SyncFieldBrush}"
+                                        BorderBrush="{StaticResource SyncBorderBrush}"
+                                        BorderThickness="1" CornerRadius="10"
+                                        Padding="10,12,10,8" Margin="0,12,0,14">
+                                    <ItemsControl ItemsSource="{Binding EqualizerBands}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Rows="1" Columns="10" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel ToolTip="{Binding Description, Mode=OneWay}">
+                                                    <Grid Height="96" VerticalAlignment="Bottom" Margin="3,0">
+                                                        <Border Background="#161624" CornerRadius="4" />
+                                                        <Border Height="{Binding BarHeight, Mode=OneWay}"
+                                                                VerticalAlignment="Bottom"
+                                                                CornerRadius="4"
+                                                                Background="{Binding BarBrush, Mode=OneWay}" />
+                                                        <Border Height="3"
+                                                                VerticalAlignment="Bottom"
+                                                                Margin="{Binding PeakMargin, Mode=OneWay}"
+                                                                Visibility="{Binding PeakVisibility, Mode=OneWay}"
+                                                                CornerRadius="1.5"
+                                                                Background="#F8FAFC" />
+                                                    </Grid>
+                                                    <TextBlock Text="{Binding FrequencyLabel, Mode=OneWay}"
+                                                               FontSize="10" HorizontalAlignment="Center"
+                                                               Margin="0,6,0,0"
+                                                               Foreground="{StaticResource SyncFaintBrush}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Border>
+
+                                <TextBlock Text="AUDIO INPUT SOURCE" Style="{StaticResource FieldLabel}" />
+                                <UniformGrid Columns="2" Height="38">
+                                    <RadioButton Content="System audio" Margin="0,0,4,0"
+                                                 Style="{StaticResource SegmentedToggle}"
+                                                 IsChecked="{Binding UseMicrophone, Converter={StaticResource InverseBool}}" />
+                                    <RadioButton Content="Microphone" Margin="4,0,0,0"
+                                                 Style="{StaticResource SegmentedToggle}"
+                                                 IsChecked="{Binding UseMicrophone}" />
+                                </UniformGrid>
+
+                                <TextBlock Text="{Binding AudioStatusText, Mode=OneWay}" FontSize="11"
+                                           Foreground="{StaticResource SyncFaintBrush}"
+                                           TextWrapping="Wrap" Margin="0,10,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <ContentControl Style="{StaticResource SectionHeader}" Content="10-BAND GRAPHIC EQUALIZER" />
+
+                                <TextBlock Text="EQUALIZER PRESET" Style="{StaticResource FieldLabel}" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox x:Name="EqualizerPresetCombo"
+                                              ItemsSource="{Binding EqualizerPresetNames}"
+                                              SelectedItem="{Binding SelectedEqualizerPreset}"
+                                              ToolTip="Choose a frequency curve or drag any band slider for a custom curve." />
+                                    <Button x:Name="ResetEqualizerButton" Grid.Column="1" Content="Reset EQ"
+                                            Height="34" MinHeight="34" MinWidth="92" Margin="8,0,0,0"
+                                            Command="{Binding ResetEqualizerCommand}"
+                                            ToolTip="Reset all 10 frequency bands to 0 dB and restore default audio sensitivity." />
+                                </Grid>
+
+                                <Border Background="{StaticResource SyncFieldBrush}"
+                                        BorderBrush="{StaticResource SyncBorderBrush}"
+                                        BorderThickness="1" CornerRadius="10"
+                                        Padding="8,12" Margin="0,14,0,0">
+                                    <ItemsControl ItemsSource="{Binding EqualizerBands}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Rows="1" Columns="10" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel HorizontalAlignment="Center"
+                                                            ToolTip="{Binding Description, Mode=OneWay}">
+                                                    <TextBlock Text="{Binding GainText, Mode=OneWay}"
+                                                               FontSize="10" FontWeight="SemiBold"
+                                                               HorizontalAlignment="Center"
+                                                               Foreground="{StaticResource SyncMutedBrush}"
+                                                               Margin="0,0,0,6" />
+                                                    <Slider Style="{StaticResource EqBandSlider}"
+                                                            Minimum="-12" Maximum="12"
+                                                            TickFrequency="1" IsSnapToTickEnabled="True"
+                                                            Height="118" HorizontalAlignment="Center"
+                                                            Value="{Binding GainDb}" />
+                                                    <TextBlock Text="{Binding FrequencyLabel, Mode=OneWay}"
+                                                               FontSize="10" HorizontalAlignment="Center"
+                                                               Foreground="{StaticResource SyncFaintBrush}"
+                                                               Margin="0,6,0,0" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <ContentControl Style="{StaticResource SectionHeader}" Content="LED VISUALIZER" />
+
+                                <TextBlock Text="LED EFFECT MODE" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding VisualModeOptions}"
+                                          SelectedItem="{Binding SelectedVisualModeOption}"
+                                          DisplayMemberPath="DisplayName"
+                                          Margin="0,0,0,12"
+                                          ToolTip="How equalized sound frequencies map around your LED perimeter ring." />
+
+                                <TextBlock Text="COLOUR PALETTE" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding PaletteOptions}"
+                                          SelectedItem="{Binding SelectedPaletteOption}"
+                                          DisplayMemberPath="DisplayName"
+                                          Margin="0,0,0,14"
+                                          ToolTip="Colour gradient applied to the equalized LED bars and frequency zones." />
+
+                                <TextBlock Text="SENSITIVITY (GAIN)" Style="{StaticResource FieldLabel}" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Slider Minimum="0.2" Maximum="4" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                            Value="{Binding AudioSensitivity}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Width="42" TextAlignment="Right" VerticalAlignment="Center"
+                                               Text="{Binding AudioSensitivity, StringFormat=F2}"
+                                               Foreground="{StaticResource SyncMutedBrush}" />
+                                </Grid>
+
+                                <TextBlock Text="NOISE GATE" Style="{StaticResource FieldLabel}" Margin="0,14,0,0" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Slider Minimum="0" Maximum="0.25" TickFrequency="0.01" IsSnapToTickEnabled="True"
+                                            Value="{Binding AudioNoiseGate}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Width="42" TextAlignment="Right" VerticalAlignment="Center"
+                                               Text="{Binding AudioNoiseGate, StringFormat=F2}"
+                                               Foreground="{StaticResource SyncMutedBrush}" />
+                                </Grid>
+
+                                <TextBlock Text="DECAY SMOOTHING" Style="{StaticResource FieldLabel}" Margin="0,14,0,0" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Slider Minimum="0" Maximum="0.95" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                            Value="{Binding AudioSmoothing}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Width="42" TextAlignment="Right" VerticalAlignment="Center"
+                                               Text="{Binding AudioSmoothing, StringFormat=F2}"
+                                               Foreground="{StaticResource SyncMutedBrush}" />
+                                </Grid>
+
+                                <TextBlock Text="LED RING PREVIEW" Style="{StaticResource FieldLabel}" Margin="0,16,0,6" />
+                                <ItemsControl ItemsSource="{Binding LedPreviewItems}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Width="14" Height="14" CornerRadius="3" Margin="1.5"
+                                                    Background="{Binding Brush}"
+                                                    BorderBrush="{StaticResource SyncBorderBrush}" BorderThickness="1" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
             <TabItem Header="TUNING" Style="{StaticResource SyncTabItem}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
                     <StackPanel>
@@ -477,7 +701,7 @@
                                     </Border>
                                     <StackPanel Grid.Column="1" Margin="10,0,0,0">
                                         <TextBlock Text="Start" FontWeight="SemiBold" />
-                                        <TextBlock Text="Press START and the LEDs follow the screen. STOP ends the stream, DISCONNECT closes the link." FontSize="11"
+                                        <TextBlock Text="Choose SCREEN SYNC or MUSIC EQUALIZER, then press START and the LEDs follow your screen or equalized PC audio. STOP ends the stream." FontSize="11"
                                                    Foreground="{StaticResource SyncFaintBrush}"
                                                    TextWrapping="Wrap" Margin="0,2,0,0" />
                                     </StackPanel>
@@ -489,6 +713,9 @@
                             <StackPanel>
                                 <ContentControl Style="{StaticResource SectionHeader}" Content="GOOD TO KNOW" />
                                 <TextBlock Text="&#x2022;  The serial link always runs at 1,000,000 baud and is never picked by hand."
+                                           FontSize="11" Foreground="{StaticResource SyncMutedBrush}"
+                                           TextWrapping="Wrap" Margin="0,0,0,6" />
+                                <TextBlock Text="&#x2022;  Music Equalizer captures system playback (WASAPI loopback) or microphone audio across 10 octave bands (32 Hz to 16 kHz) with presets, dB faders and four LED visual modes."
                                            FontSize="11" Foreground="{StaticResource SyncMutedBrush}"
                                            TextWrapping="Wrap" Margin="0,0,0,6" />
                                 <TextBlock Text="&#x2022;  The Wi-Fi list is built like the router&#39;s client table: a device is listed when it answers a ping or a name question, or when the ARP table has its own MAC. A device without a name shows its MAC instead."

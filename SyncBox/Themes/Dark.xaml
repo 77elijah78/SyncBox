@@ -482,6 +482,63 @@
         </Setter>
     </Style>
 
+    <Style x:Key="EqBandSlider" TargetType="{x:Type Slider}">
+        <Setter Property="Orientation" Value="Vertical" />
+        <Setter Property="Foreground" Value="{StaticResource SyncAccentBrush}" />
+        <Setter Property="Background" Value="{StaticResource SyncTrackBrush}" />
+        <Setter Property="IsMoveToPointEnabled" Value="True" />
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Slider}">
+                    <Grid HorizontalAlignment="Center">
+                        <Border Width="5" CornerRadius="2.5" Background="{TemplateBinding Background}"
+                                HorizontalAlignment="Center" />
+                        <Track x:Name="PART_Track" Orientation="Vertical">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType="{x:Type RepeatButton}">
+                                            <Border Width="5" CornerRadius="2.5"
+                                                    Background="{StaticResource SyncAccentGradient}" />
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.DecreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb>
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="{x:Type Thumb}">
+                                            <Border x:Name="Cap" Width="20" Height="11" CornerRadius="4"
+                                                    Background="#EDEDF2"
+                                                    BorderBrush="{StaticResource SyncAccentBrush}"
+                                                    BorderThickness="2" />
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Cap" Property="Background" Value="White" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="Slider.IncreaseLarge" Focusable="False">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType="{x:Type RepeatButton}">
+                                            <Border Width="5" CornerRadius="2.5" Background="Transparent" />
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.IncreaseRepeatButton>
+                        </Track>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style TargetType="{x:Type ScrollBar}">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Width" Value="10" />
@@ -582,7 +639,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type TabItem}">
-                    <Border x:Name="Bd" Padding="22,10" BorderThickness="0,0,0,3" BorderBrush="Transparent"
+                    <Border x:Name="Bd" Padding="14,10" BorderThickness="0,0,0,3" BorderBrush="Transparent"
                             Background="Transparent">
                         <ContentPresenter x:Name="H" ContentSource="Header" VerticalAlignment="Center" />
                     </Border>
