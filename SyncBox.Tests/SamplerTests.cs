@@ -269,7 +269,7 @@ namespace SyncBox.Tests
             Assert.Equal(30, loaded.HorizontalLedCount);
             Assert.Equal(12, loaded.VerticalLedCount);
             Assert.Equal("COM7", loaded.ComPort);
-            Assert.Equal(115200, loaded.BaudRate);
+            Assert.Equal(LedLimits.FixedBaudRate, loaded.BaudRate);
             Assert.True(loaded.UseWifi);
             Assert.Equal("10.0.0.5", loaded.IpAddress);
             Assert.Equal(5000, loaded.Port);
@@ -307,7 +307,7 @@ namespace SyncBox.Tests
 
             Assert.Equal(1, settings.HorizontalLedCount);
             Assert.Equal(LedLimits.MaxLedCount, settings.VerticalLedCount);
-            Assert.Equal(115200, settings.BaudRate);
+            Assert.Equal(LedLimits.FixedBaudRate, settings.BaudRate);
             Assert.Equal(1234, settings.Port);
             Assert.Equal(1.0, settings.Brightness);
             Assert.Equal(0.2, settings.Gamma);
