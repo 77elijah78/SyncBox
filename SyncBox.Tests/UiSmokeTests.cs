@@ -58,12 +58,16 @@ namespace SyncBox.Tests
                     }
                     else if (tabs.Items.Count != 5)
                     {
-                        failures.Add($"Expected 5 tabs (dashboard, equalizer, tuning, guide, LEDs), found {tabs.Items.Count}.");
+                        failures.Add($"Expected 5 sidebar tabs (Home, Device, Equalizer, Settings, About), found {tabs.Items.Count}.");
                     }
                     else
                     {
-                        tabs.SelectedIndex = 1;
-                        Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+                        for (int tabIndex = 0; tabIndex < tabs.Items.Count; tabIndex++)
+                        {
+                            tabs.SelectedIndex = tabIndex;
+                            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+                        }
+
                         tabs.SelectedIndex = 0;
                         Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
                     }
@@ -195,6 +199,15 @@ namespace SyncBox.Tests
                         viewModel.ResetEqualizerCommand.Execute(null);
                         Check(viewModel.SelectedEqualizerPreset == Services.EqualizerPresets.FlatName, "ResetEqualizer did not restore the Flat preset.", failures);
                         Check(viewModel.EqualizerBands[0].GainDb == 0.0, "ResetEqualizer did not zero the band gains.", failures);
+
+                        Check(viewModel.VisualizerPreviewBars.Count == MainViewModel.VisualizerBarCount, "Home preview visualizer bar count did not match.", failures);
+                        viewModel.SpeedPercent = 80;
+                        Check(viewModel.SpeedPercentText == "80%", "SpeedPercentText did not reflect 80%.", failures);
+                        bool wasMusic = viewModel.UseMusicMode;
+                        viewModel.CycleLedModeCommand.Execute(null);
+                        Check(viewModel.UseMusicMode != wasMusic, "CycleLedModeCommand did not toggle UseMusicMode.", failures);
+                        viewModel.IsDarkTheme = true;
+                        viewModel.IsDarkTheme = false;
 
                         viewModel.Dispose();
                     }

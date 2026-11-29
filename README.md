@@ -163,11 +163,31 @@ Both backends run the same sampler, which clamps every sample coordinate into th
 captured surface, so an off-screen or destroyed target window degrades to full-desktop
 capture instead of reading out of bounds.
 
+## Dashboard & navigation
+
+SyncBox uses a landscape split-shell interface with a left navigation rail (`Home`,
+`Device`, `Equalizer`, `Settings`, `About`), a live controller summary card, and an
+instant **Frost Light / Midnight Dark** theme switch (`IsDarkTheme` in `settings.json`):
+
+* **Home** — Hero sync launcher, four interactive status cards (`Connection Status`,
+  `Connection Type`, `Device IP` / `Serial Port`, `LED Mode`), `Sync Controls`
+  (`Brightness`, `Speed`, `Color Mode`, `Apply`, `Reset`), a 28-bar glowing neon
+  `Preview` monitor with floor reflections, and `Quick Actions` (`Test LEDs`,
+  `Calibrate`, `Settings`).
+* **Device** — USB serial / Wi-Fi UDP transport selection, controller discovery,
+  connection & streaming controls, perimeter LED counts, and live LED ring preview.
+* **Equalizer** — Real-time 10-band spectrum analyzer, graphic equalizer presets and dB
+  faders, input source (`System audio` / `Microphone`), LED visual modes, palettes, and
+  audio dynamics.
+* **Settings** — Capture engine (`GPU / DXGI` or `CPU / GDI`), desktop/window target,
+  cinematic letterbox bar detection, frame-rate limit, ACK handshaking, and sRGB colour
+  pipeline tuning.
+* **About** — Quick-start steps, hardware protocol notes, and common troubleshooting tips.
+
 ## Music equalizer
 
-Switch **SYNC MODE** on the dashboard to **MUSIC EQUALIZER** to drive the LED ring from
-sound instead of (or alongside) screen pixels, and open the **EQUALIZER** tab to shape
-the response:
+Click the **LED Mode** card on **Home** or open **Equalizer** in the left sidebar to
+drive the LED ring from sound instead of (or alongside) screen pixels:
 
 * **Audio capture (WASAPI)** captures either default system playback via shared-mode
   loopback (`System audio`) or the default recording endpoint (`Microphone`), with no
@@ -186,13 +206,6 @@ the response:
   * *Screen + audio* — captured screen perimeter colours modulated by equalized band energy and bass punch.
 * **Live preview** tests audio capture, the 10-band spectrum analyzer and the LED ring
   preview inside the app even before a hardware controller is connected.
-
-## Guide tab
-
-The built-in guide tab provides a five-step quick start (power, interface,
-detect/scan, connect, start), a "good to know" list (fixed baud rate, music equalizer, discovery rules, LED
-layout, ACK behaviour, settings persistence) and the three most common fixes (port busy,
-controller missing from Wi-Fi, nothing lights up).
 
 ## Settings
 

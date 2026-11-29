@@ -54,6 +54,8 @@ namespace SyncBox.Services
 
         public bool UseMicrophone { get; set; }
 
+        public bool IsDarkTheme { get; set; }
+
         public EqualizerVisualMode EqualizerMode { get; set; } = EqualizerVisualMode.SpectrumBars;
 
         public EqualizerPalette EqualizerPalette { get; set; } = EqualizerPalette.Neon;

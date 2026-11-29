@@ -53,6 +53,9 @@ namespace SyncBox.ViewModels
         [NotifyCanExecuteChangedFor(nameof(StartCommand))]
         [NotifyCanExecuteChangedFor(nameof(ToggleConnectionCommand))]
         [NotifyPropertyChangedFor(nameof(ConnectButtonText))]
+        [NotifyPropertyChangedFor(nameof(ConnectionStatusShort))]
+        [NotifyPropertyChangedFor(nameof(SidebarDeviceName))]
+        [NotifyPropertyChangedFor(nameof(SidebarDeviceAddress))]
         private bool isConnected;
 
         [ObservableProperty]
@@ -60,6 +63,9 @@ namespace SyncBox.ViewModels
         [NotifyCanExecuteChangedFor(nameof(StopCommand))]
         [NotifyCanExecuteChangedFor(nameof(ToggleConnectionCommand))]
         [NotifyCanExecuteChangedFor(nameof(ToggleAudioPreviewCommand))]
+        [NotifyPropertyChangedFor(nameof(IsSyncActive))]
+        [NotifyPropertyChangedFor(nameof(HeroSyncButtonText))]
+        [NotifyPropertyChangedFor(nameof(HeroSyncIcon))]
         private bool isStreaming;
 
         [ObservableProperty]
@@ -190,6 +196,7 @@ namespace SyncBox.ViewModels
 
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(SyncModeDescription))]
+        [NotifyPropertyChangedFor(nameof(LedModeShort))]
         private bool useMusicMode;
 
         [ObservableProperty]
@@ -197,7 +204,19 @@ namespace SyncBox.ViewModels
 
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(AudioPreviewButtonText))]
+        [NotifyPropertyChangedFor(nameof(IsSyncActive))]
+        [NotifyPropertyChangedFor(nameof(HeroSyncButtonText))]
+        [NotifyPropertyChangedFor(nameof(HeroSyncIcon))]
         private bool isAudioPreview;
+
+        [ObservableProperty]
+        private int selectedTabIndex;
+
+        [ObservableProperty]
+        private bool isDarkTheme;
+
+        [ObservableProperty]
+        private string selectedHomeColorMode = "Auto";
 
         [ObservableProperty]
         private string audioStatusText = "Ready — press Live preview to test audio, or START to stream to LEDs.";
@@ -235,6 +254,12 @@ namespace SyncBox.ViewModels
             ActiveWindows = new ObservableCollection<WindowInfo>();
             LedPreviewItems = new ObservableCollection<LedPreviewItem>();
             EqualizerBands = new ObservableCollection<EqualizerBandViewModel>();
+            VisualizerPreviewBars = new ObservableCollection<VisualizerBarItem>();
+
+            for (int i = 0; i < PreviewBarCount; i++)
+            {
+                VisualizerPreviewBars.Add(new VisualizerBarItem(i));
+            }
 
             VisualModeOptions = new[]
             {
@@ -253,6 +278,16 @@ namespace SyncBox.ViewModels
                 new EqualizerPaletteOption(EqualizerPalette.Ocean, "Ocean (Deep Blue / Cyan / Mint)")
             };
 
+            HomeColorModes = new[]
+            {
+                "Auto",
+                "SyncBox Neon",
+                "Classic VU",
+                "Spectrum Rainbow",
+                "Fire",
+                "Ocean"
+            };
+
             EqualizerPresetNames = EqualizerPresets.AllNames;
 
             foreach (EqualizerBandSpec spec in AudioEqualizer.Bands)
@@ -264,7 +299,9 @@ namespace SyncBox.ViewModels
             SelectedPaletteOption = PaletteOptions[0];
 
             ApplySettings(_settingsService.Load());
+            ThemePalette.Apply(IsDarkTheme);
             UpdateEqualizerBandPaletteColors();
+            SetIdleVisualizerWave();
             _sampler.Configure(HorizontalLedCount, VerticalLedCount);
             RebuildPreview();
             RefreshWindows();
@@ -296,11 +333,17 @@ namespace SyncBox.ViewModels
 
         public ObservableCollection<LedPreviewItem> LedPreviewItems { get; }
 
+        public const int PreviewBarCount = 28;
+
         public ObservableCollection<EqualizerBandViewModel> EqualizerBands { get; }
+
+        public ObservableCollection<VisualizerBarItem> VisualizerPreviewBars { get; }
 
         public IReadOnlyList<EqualizerVisualModeOption> VisualModeOptions { get; }
 
         public IReadOnlyList<EqualizerPaletteOption> PaletteOptions { get; }
+
+        public IReadOnlyList<string> HomeColorModes { get; }
 
         public IReadOnlyList<string> EqualizerPresetNames { get; }
 
@@ -315,6 +358,52 @@ namespace SyncBox.ViewModels
         public string SettingsPath => _settingsService.FilePath;
 
         public string ConnectButtonText => IsConnected ? "DISCONNECT" : "CONNECT";
+
+        public string ConnectionStatusShort => IsConnected ? "Connected" : "Disconnected";
+
+        public string ConnectionTypeShort => UseWifi ? "Wi-Fi" : "USB Serial";
+
+        public string DeviceEndpointLabel => UseWifi ? "Device IP" : "Serial Port";
+
+        public string DeviceEndpointValue => UseWifi
+            ? (string.IsNullOrWhiteSpace(IpAddress) ? "192.168.4.1" : IpAddress)
+            : (string.IsNullOrWhiteSpace(ComPort) ? "Auto (1M)" : ComPort);
+
+        public string SidebarDeviceName => !string.IsNullOrWhiteSpace(DeviceVersionText)
+            ? DeviceVersionText
+            : (UseWifi ? "ESP Device" : "Sync Box");
+
+        public string SidebarDeviceAddress => UseWifi
+            ? DeviceEndpointValue
+            : (string.IsNullOrWhiteSpace(ComPort) ? "USB 1M baud" : ComPort);
+
+        public string LedModeShort => UseMusicMode ? "Music Equalizer" : "Screen Capture";
+
+        public bool IsSyncActive => IsStreaming || IsAudioPreview;
+
+        public string HeroSyncButtonText => IsStreaming
+            ? "Stop Syncing"
+            : (IsAudioPreview ? "Stop Preview" : "Start Syncing");
+
+        public string HeroSyncIcon => IsSyncActive ? "\u25A0" : "\u25B6";
+
+        public string BrightnessPercentText => $"{(int)Math.Round(GlobalBrightness * 100.0)}%";
+
+        public int SpeedPercent
+        {
+            get => Math.Clamp((int)Math.Round((1.0 - Smoothing) * 100.0), 5, 100);
+            set
+            {
+                int clamped = Math.Clamp(value, 5, 100);
+                double targetSmoothing = Math.Clamp(1.0 - (clamped / 100.0), 0.0, 0.95);
+                Smoothing = targetSmoothing;
+                AudioSmoothing = targetSmoothing;
+                OnPropertyChanged(nameof(SpeedPercent));
+                OnPropertyChanged(nameof(SpeedPercentText));
+            }
+        }
+
+        public string SpeedPercentText => $"{SpeedPercent}%";
 
         public string TargetFpsText => TargetFps <= 0 ? "Unlimited" : TargetFps + " FPS";
 
@@ -376,7 +465,10 @@ namespace SyncBox.ViewModels
             if (clamped != value)
             {
                 GlobalBrightness = clamped;
+                return;
             }
+
+            OnPropertyChanged(nameof(BrightnessPercentText));
         }
 
         partial void OnGammaChanged(double value)
@@ -411,7 +503,11 @@ namespace SyncBox.ViewModels
             if (clamped != value)
             {
                 Smoothing = clamped;
+                return;
             }
+
+            OnPropertyChanged(nameof(SpeedPercent));
+            OnPropertyChanged(nameof(SpeedPercentText));
         }
 
         partial void OnBarThresholdChanged(double value)
@@ -454,7 +550,60 @@ namespace SyncBox.ViewModels
 
         partial void OnIsCinematicModeChanged(bool value) => _render.Cinematic = value;
 
-        partial void OnComPortChanged(string value) => OnPropertyChanged(nameof(ControllerStatusText));
+        partial void OnComPortChanged(string value)
+        {
+            OnPropertyChanged(nameof(ControllerStatusText));
+            OnPropertyChanged(nameof(DeviceEndpointValue));
+            OnPropertyChanged(nameof(SidebarDeviceAddress));
+        }
+
+        partial void OnIpAddressChanged(string value)
+        {
+            OnPropertyChanged(nameof(DeviceEndpointValue));
+            OnPropertyChanged(nameof(SidebarDeviceAddress));
+        }
+
+        partial void OnDeviceVersionTextChanged(string value) => OnPropertyChanged(nameof(SidebarDeviceName));
+
+        partial void OnIsDarkThemeChanged(bool value)
+        {
+            ThemePalette.Apply(value);
+            if (_initialized)
+            {
+                SaveSettings();
+            }
+        }
+
+        partial void OnSelectedHomeColorModeChanged(string value)
+        {
+            EqualizerPalette? targetPalette = value switch
+            {
+                "SyncBox Neon" => EqualizerPalette.Neon,
+                "Classic VU" => EqualizerPalette.ClassicVu,
+                "Spectrum Rainbow" => EqualizerPalette.Rainbow,
+                "Fire" => EqualizerPalette.Fire,
+                "Ocean" => EqualizerPalette.Ocean,
+                _ => null
+            };
+
+            if (targetPalette.HasValue)
+            {
+                EqualizerPaletteOption? match = PaletteOptions.FirstOrDefault(p => p.Palette == targetPalette.Value);
+                if (match is not null && SelectedPaletteOption != match)
+                {
+                    SelectedPaletteOption = match;
+                }
+
+                if (_initialized && !IsStreaming && !IsAudioPreview)
+                {
+                    SetIdleVisualizerWave();
+                }
+            }
+            else if (_initialized && !IsStreaming && !IsAudioPreview)
+            {
+                SetIdleVisualizerWave();
+            }
+        }
 
         partial void OnSelectedWindowChanged(WindowInfo? value) => _sampler.RequestReset();
 
@@ -502,6 +651,10 @@ namespace SyncBox.ViewModels
             if (_initialized)
             {
                 UpdateEqualizerBandPaletteColors();
+                if (!IsStreaming && !IsAudioPreview && !string.Equals(SelectedHomeColorMode, "Auto", StringComparison.Ordinal))
+                {
+                    SetIdleVisualizerWave();
+                }
             }
         }
 
@@ -588,6 +741,12 @@ namespace SyncBox.ViewModels
 
         partial void OnUseWifiChanged(bool value)
         {
+            OnPropertyChanged(nameof(ConnectionTypeShort));
+            OnPropertyChanged(nameof(DeviceEndpointLabel));
+            OnPropertyChanged(nameof(DeviceEndpointValue));
+            OnPropertyChanged(nameof(SidebarDeviceName));
+            OnPropertyChanged(nameof(SidebarDeviceAddress));
+
             if (value && RequireAck)
             {
                 RequireAck = false;
@@ -647,6 +806,7 @@ namespace SyncBox.ViewModels
 
             UseMusicMode = sanitized.UseMusicMode;
             UseMicrophone = sanitized.UseMicrophone;
+            IsDarkTheme = sanitized.IsDarkTheme;
             AudioSensitivity = sanitized.AudioSensitivity;
             AudioNoiseGate = sanitized.AudioNoiseGate;
             AudioSmoothing = sanitized.AudioSmoothing;
@@ -709,6 +869,7 @@ namespace SyncBox.ViewModels
                 TargetFps = TargetFps,
                 UseMusicMode = UseMusicMode,
                 UseMicrophone = UseMicrophone,
+                IsDarkTheme = IsDarkTheme,
                 EqualizerMode = mode,
                 EqualizerPalette = palette,
                 EqualizerPreset = SelectedEqualizerPreset,
@@ -1476,11 +1637,16 @@ namespace SyncBox.ViewModels
                                 {
                                     UpdatePreview(snapshot);
                                     UpdateEqualizerMeters(bandsCopy, peaksCopy, palette);
+                                    UpdateVisualizerFromBands(bandsCopy, palette);
                                 });
                             }
                             else
                             {
-                                Post(() => UpdatePreview(snapshot));
+                                Post(() =>
+                                {
+                                    UpdatePreview(snapshot);
+                                    UpdateVisualizerFromPixels(snapshot);
+                                });
                             }
                         }
                     }
@@ -1545,6 +1711,7 @@ namespace SyncBox.ViewModels
                 Post(() =>
                 {
                     ClearEqualizerMeters();
+                    SetIdleVisualizerWave();
                     AudioStatusText = "Ready — press Live preview to test audio, or START to stream to LEDs.";
                     IsStreaming = false;
                     IsBusy = false;
@@ -1609,6 +1776,73 @@ namespace SyncBox.ViewModels
             for (int i = 0; i < count; i++)
             {
                 LedPreviewItems[i].SetColor(pixels[i * 3], pixels[(i * 3) + 1], pixels[(i * 3) + 2]);
+            }
+        }
+
+        [RelayCommand]
+        private void OpenDeviceTab() => SelectedTabIndex = 1;
+
+        [RelayCommand]
+        private void OpenEqualizerTab() => SelectedTabIndex = 2;
+
+        [RelayCommand]
+        private void OpenSettingsTab() => SelectedTabIndex = 3;
+
+        [RelayCommand]
+        private void CycleLedMode() => UseMusicMode = !UseMusicMode;
+
+        [RelayCommand]
+        private void SwitchConnectionType() => UseWifi = !UseWifi;
+
+        [RelayCommand]
+        private void ApplyControls()
+        {
+            PersistSettings();
+            Message("Sync controls applied and saved.");
+        }
+
+        [RelayCommand]
+        private void ResetControls()
+        {
+            ResetTuning();
+            ResetEqualizer();
+            SelectedHomeColorMode = "Auto";
+            if (!IsStreaming && !IsAudioPreview)
+            {
+                SetIdleVisualizerWave();
+            }
+
+            Message("Sync controls reset to defaults.");
+        }
+
+        [RelayCommand]
+        private async Task ToggleSyncHeroAsync()
+        {
+            if (IsStreaming)
+            {
+                Stop();
+                return;
+            }
+
+            if (IsAudioPreview)
+            {
+                StopAudioPreview(waitForExit: false);
+                AudioStatusText = "Audio preview stopped.";
+                return;
+            }
+
+            if (!IsConnected && !IsDetecting && !IsNetworkBusy)
+            {
+                await ToggleConnectionAsync();
+            }
+
+            if (IsConnected)
+            {
+                Start();
+            }
+            else if (!IsStreaming && !IsBusy)
+            {
+                ToggleAudioPreview();
             }
         }
 
@@ -1707,6 +1941,10 @@ namespace SyncBox.ViewModels
             cts?.Dispose();
             IsAudioPreview = false;
             ClearEqualizerMeters();
+            if (!IsStreaming)
+            {
+                SetIdleVisualizerWave();
+            }
         }
 
         private void RunAudioPreviewLoop(CancellationToken token)
@@ -1777,6 +2015,7 @@ namespace SyncBox.ViewModels
                     {
                         UpdatePreview(pixels);
                         UpdateEqualizerMeters(bandsCopy, peaksCopy, palette);
+                        UpdateVisualizerFromBands(bandsCopy, palette);
                     });
 
                     if (token.WaitHandle.WaitOne(33))
@@ -1794,6 +2033,7 @@ namespace SyncBox.ViewModels
                 {
                     IsAudioPreview = false;
                     ClearEqualizerMeters();
+                    SetIdleVisualizerWave();
                     AudioStatusText = "Audio preview unavailable: " + ex.Message;
                     Message(AudioStatusText, isError: true);
                 });
@@ -1837,6 +2077,121 @@ namespace SyncBox.ViewModels
                 Color color = SamplePaletteSrgb(palette, pos, 0.6);
                 EqualizerBands[i].SetAccentColor(color);
             }
+        }
+
+        private static readonly double[] IdleWaveShape = new[]
+        {
+            0.22, 0.30, 0.42, 0.35, 0.54, 0.78, 0.60, 0.44, 0.52, 0.34,
+            0.48, 0.62, 0.50, 0.74, 0.94, 0.80, 0.66, 0.72, 0.56, 0.40,
+            0.52, 0.68, 0.86, 0.64, 0.48, 0.58, 0.36, 0.24
+        };
+
+        private void SetIdleVisualizerWave()
+        {
+            bool useRainbow = string.Equals(SelectedHomeColorMode, "Auto", StringComparison.Ordinal)
+                || SelectedPaletteOption?.Palette == EqualizerPalette.Rainbow;
+            EqualizerPalette palette = useRainbow
+                ? EqualizerPalette.Rainbow
+                : (SelectedPaletteOption?.Palette ?? EqualizerPalette.Neon);
+
+            int count = VisualizerPreviewBars.Count;
+            for (int i = 0; i < count; i++)
+            {
+                double t = count <= 1 ? 0.5 : (double)i / (count - 1);
+                double shape = IdleWaveShape[i % IdleWaveShape.Length];
+                Color color = useRainbow
+                    ? EvaluateDashboardSpectrumColor(t)
+                    : SamplePaletteSrgb(palette, t, Math.Max(0.45, shape));
+                VisualizerPreviewBars[i].SetBar(shape, color);
+            }
+        }
+
+        private void UpdateVisualizerFromBands(double[] bands, EqualizerPalette palette)
+        {
+            if (bands.Length == 0 || VisualizerPreviewBars.Count == 0)
+            {
+                return;
+            }
+
+            bool useDashboardSpectrum = string.Equals(SelectedHomeColorMode, "Auto", StringComparison.Ordinal);
+            int count = VisualizerPreviewBars.Count;
+            int bandMax = bands.Length - 1;
+
+            for (int i = 0; i < count; i++)
+            {
+                double t = count <= 1 ? 0.5 : (double)i / (count - 1);
+                double scaled = t * bandMax;
+                int low = (int)Math.Floor(scaled);
+                int high = Math.Min(bandMax, low + 1);
+                double frac = scaled - low;
+                double interp = (bands[low] * (1.0 - frac)) + (bands[high] * frac);
+                double contour = 0.86 + (0.14 * Math.Sin((i * 1.35) + 0.4));
+                double level = Math.Clamp(interp * contour, 0.04, 1.0);
+
+                Color color = useDashboardSpectrum
+                    ? EvaluateDashboardSpectrumColor(t)
+                    : SamplePaletteSrgb(palette, t, Math.Max(0.4, level));
+                VisualizerPreviewBars[i].SetBar(level, color);
+            }
+        }
+
+        private void UpdateVisualizerFromPixels(byte[] pixels)
+        {
+            int ledCount = pixels.Length / 3;
+            int barCount = VisualizerPreviewBars.Count;
+            if (ledCount <= 0 || barCount == 0)
+            {
+                return;
+            }
+
+            for (int i = 0; i < barCount; i++)
+            {
+                int ledIndex = Math.Clamp((i * ledCount) / barCount, 0, ledCount - 1);
+                byte r = pixels[ledIndex * 3];
+                byte g = pixels[(ledIndex * 3) + 1];
+                byte b = pixels[(ledIndex * 3) + 2];
+                double luma = ((0.299 * r) + (0.587 * g) + (0.114 * b)) / 255.0;
+                Color color = (r + g + b) < 12
+                    ? EvaluateDashboardSpectrumColor(barCount <= 1 ? 0.5 : (double)i / (barCount - 1))
+                    : Color.FromRgb(r, g, b);
+                VisualizerPreviewBars[i].SetBar(Math.Clamp(0.08 + (luma * 0.92), 0.08, 1.0), color);
+            }
+        }
+
+        private static Color EvaluateDashboardSpectrumColor(double t)
+        {
+            // Blue -> Cyan -> Emerald -> Amber/Gold -> Hot Pink -> Violet (matching the reference preview).
+            t = Math.Clamp(t, 0.0, 1.0);
+            if (t < 0.22)
+            {
+                return LerpRgb(0x25, 0x63, 0xEB, 0x06, 0xB6, 0xD4, t / 0.22);
+            }
+
+            if (t < 0.42)
+            {
+                return LerpRgb(0x06, 0xB6, 0xD4, 0x22, 0xC5, 0x5E, (t - 0.22) / 0.20);
+            }
+
+            if (t < 0.64)
+            {
+                return LerpRgb(0x22, 0xC5, 0x5E, 0xF5, 0x9E, 0x0B, (t - 0.42) / 0.22);
+            }
+
+            if (t < 0.84)
+            {
+                return LerpRgb(0xF5, 0x9E, 0x0B, 0xEC, 0x48, 0x99, (t - 0.64) / 0.20);
+            }
+
+            return LerpRgb(0xEC, 0x48, 0x99, 0x8B, 0x5C, 0xF6, (t - 0.84) / 0.16);
+        }
+
+        private static Color LerpRgb(byte r0, byte g0, byte b0, byte r1, byte g1, byte b1, double t)
+        {
+            t = Math.Clamp(t, 0.0, 1.0);
+            byte r = (byte)Math.Round(r0 + ((r1 - r0) * t));
+            byte g = (byte)Math.Round(g0 + ((g1 - g0) * t));
+            byte b = (byte)Math.Round(b0 + ((b1 - b0) * t));
+            return Color.FromRgb(r, g, b);
         }
 
         private static Color SamplePaletteSrgb(EqualizerPalette palette, double position, double intensity)
@@ -2078,6 +2433,67 @@ namespace SyncBox.ViewModels
             }
 
             SetAccentColor(color);
+        }
+    }
+
+    public sealed class VisualizerBarItem : ObservableObject
+    {
+        public const double MaxBarHeight = 104.0;
+
+        private readonly GradientStop _reflectionTop;
+        private readonly GradientStop _reflectionBottom;
+        private double _level = 0.25;
+
+        public VisualizerBarItem(int index)
+        {
+            Index = index;
+            Color initial = Color.FromRgb(0x7C, 0x3A, 0xED);
+            BarBrush = new SolidColorBrush(initial);
+            _reflectionTop = new GradientStop(Color.FromArgb(140, initial.R, initial.G, initial.B), 0.0);
+            _reflectionBottom = new GradientStop(Color.FromArgb(0, initial.R, initial.G, initial.B), 1.0);
+            ReflectionBrush = new LinearGradientBrush
+            {
+                StartPoint = new Point(0.5, 0.0),
+                EndPoint = new Point(0.5, 1.0),
+                GradientStops = new GradientStopCollection
+                {
+                    _reflectionTop,
+                    _reflectionBottom
+                }
+            };
+        }
+
+        public int Index { get; }
+
+        public SolidColorBrush BarBrush { get; }
+
+        public LinearGradientBrush ReflectionBrush { get; }
+
+        public double MainHeight => Math.Max(6.0, Math.Round(_level * MaxBarHeight, 1));
+
+        public double GlowHeight => Math.Min(MaxBarHeight + 8.0, MainHeight + 6.0);
+
+        public double ReflectionHeight => Math.Max(3.0, Math.Round(MainHeight * 0.26, 1));
+
+        public void SetBar(double level, Color color)
+        {
+            double clamped = Math.Clamp(level, 0.04, 1.0);
+            if (Math.Abs(_level - clamped) > 0.003)
+            {
+                _level = clamped;
+                OnPropertyChanged(nameof(MainHeight));
+                OnPropertyChanged(nameof(GlowHeight));
+                OnPropertyChanged(nameof(ReflectionHeight));
+            }
+
+            if (BarBrush.Color != color)
+            {
+                BarBrush.Color = color;
+                _reflectionTop.Color = Color.FromArgb(145, color.R, color.G, color.B);
+                _reflectionBottom.Color = Color.FromArgb(0, color.R, color.G, color.B);
+                OnPropertyChanged(nameof(BarBrush));
+                OnPropertyChanged(nameof(ReflectionBrush));
+            }
         }
     }
 }
