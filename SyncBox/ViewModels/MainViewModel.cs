@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Linq;
+using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -28,6 +29,15 @@ namespace SyncBox.ViewModels
         private static readonly TimeSpan WifiJoinBudget = TimeSpan.FromSeconds(40);
         private static readonly TimeSpan LanScanBudget = TimeSpan.FromSeconds(12);
 
+        /// <summary>Fast UDP handshake check of the address used last time.</summary>
+        private static readonly TimeSpan WifiFastProbeTimeout = TimeSpan.FromMilliseconds(450);
+
+        /// <summary>Handshake wait when a specific candidate address is probed.</summary>
+        private static readonly TimeSpan WifiProbeTimeout = TimeSpan.FromMilliseconds(700);
+
+        /// <summary>Window a subnet broadcast question waits for the controller.</summary>
+        private static readonly TimeSpan WifiBroadcastWindow = TimeSpan.FromMilliseconds(900);
+
         private readonly SettingsService _settingsService;
         private readonly LedSampler _sampler = new();
         private readonly LedRenderSettings _render = new();
@@ -48,6 +58,8 @@ namespace SyncBox.ViewModels
         private bool _applyingPreset;
         private long _lastNoteMs;
         private bool _ackAutoDisabled;
+        private bool _wifiAutoConnectRunning;
+        private readonly CancellationTokenSource _wifiAutoConnectCancellation = new();
 
         [ObservableProperty]
         [NotifyCanExecuteChangedFor(nameof(StartCommand))]
@@ -95,6 +107,13 @@ namespace SyncBox.ViewModels
 
         [ObservableProperty]
         private bool autoFindOnNetwork = true;
+
+        /// <summary>
+        /// Connect the moment the controller answers on the Wi-Fi network, the way USB
+        /// connects as soon as the serial handshake comes back.
+        /// </summary>
+        [ObservableProperty]
+        private bool autoConnectController = true;
 
         [ObservableProperty]
         private string wifiPassword = string.Empty;
@@ -313,14 +332,22 @@ namespace SyncBox.ViewModels
             // bound properties (a view model built on a bare thread has none).
             if (UseWifi && SynchronizationContext.Current is not null)
             {
-                if (AutoFindOnNetwork)
+                if (AutoConnectController)
                 {
-                    _ = FindNetworkDevicesCommand.ExecuteAsync(null);
+                    // The automatic connect runs the same scan, so one search is enough.
+                    ScheduleWifiAutoConnect();
                 }
-
-                if (AutoDetectWifi)
+                else
                 {
-                    _ = ScanWifiAsync();
+                    if (AutoFindOnNetwork)
+                    {
+                        _ = FindNetworkDevicesCommand.ExecuteAsync(null);
+                    }
+
+                    if (AutoDetectWifi)
+                    {
+                        _ = ScanWifiAsync();
+                    }
                 }
             }
         }
@@ -363,11 +390,19 @@ namespace SyncBox.ViewModels
 
         public string ConnectionTypeShort => UseWifi ? "Wi-Fi" : "USB Serial";
 
-        public string DeviceEndpointLabel => UseWifi ? "Device IP" : "Serial Port";
+        public string DeviceEndpointLabel => UseWifi ? "Controller IP" : "Serial Port";
 
         public string DeviceEndpointValue => UseWifi
-            ? (string.IsNullOrWhiteSpace(IpAddress) ? "192.168.4.1" : IpAddress)
+            ? (string.IsNullOrWhiteSpace(IpAddress) ? "Auto-find" : $"{IpAddress}:{Port}")
             : (string.IsNullOrWhiteSpace(ComPort) ? "Auto (1M)" : ComPort);
+
+        /// <summary>
+        /// One line that explains the link. UDP is a network socket, so there is no baud
+        /// rate at all in Wi-Fi mode; only the serial link has the fixed 1,000,000 rate.
+        /// </summary>
+        public string TransportHint => UseWifi
+            ? "Wi-Fi / UDP \u00B7 no baud rate \u2014 frames go at network speed"
+            : "USB serial \u00B7 fixed 1,000,000 baud";
 
         public string SidebarDeviceName => !string.IsNullOrWhiteSpace(DeviceVersionText)
             ? DeviceVersionText
@@ -415,9 +450,11 @@ namespace SyncBox.ViewModels
 
         public string ControllerStatusText => !IsControllerDetected
             ? "No controller found"
-            : string.IsNullOrWhiteSpace(ComPort)
-                ? "Controller detected"
-                : $"Sync Box on {ComPort}";
+            : UseWifi
+                ? (string.IsNullOrWhiteSpace(IpAddress) ? "Controller detected" : $"Sync Box on {IpAddress}")
+                : string.IsNullOrWhiteSpace(ComPort)
+                    ? "Controller detected"
+                    : $"Sync Box on {ComPort}";
 
         public bool CanStart() => IsConnected && !IsStreaming && !IsBusy;
 
@@ -545,7 +582,10 @@ namespace SyncBox.ViewModels
             if (clamped != value)
             {
                 Port = clamped;
+                return;
             }
+
+            OnPropertyChanged(nameof(DeviceEndpointValue));
         }
 
         partial void OnIsCinematicModeChanged(bool value) => _render.Cinematic = value;
@@ -561,6 +601,7 @@ namespace SyncBox.ViewModels
         {
             OnPropertyChanged(nameof(DeviceEndpointValue));
             OnPropertyChanged(nameof(SidebarDeviceAddress));
+            OnPropertyChanged(nameof(ControllerStatusText));
         }
 
         partial void OnDeviceVersionTextChanged(string value) => OnPropertyChanged(nameof(SidebarDeviceName));
@@ -744,6 +785,8 @@ namespace SyncBox.ViewModels
             OnPropertyChanged(nameof(ConnectionTypeShort));
             OnPropertyChanged(nameof(DeviceEndpointLabel));
             OnPropertyChanged(nameof(DeviceEndpointValue));
+            OnPropertyChanged(nameof(TransportHint));
+            OnPropertyChanged(nameof(ControllerStatusText));
             OnPropertyChanged(nameof(SidebarDeviceName));
             OnPropertyChanged(nameof(SidebarDeviceAddress));
 
@@ -755,6 +798,13 @@ namespace SyncBox.ViewModels
 
             if (!value || !_initialized || IsConnected || IsNetworkBusy || IsDetecting)
             {
+                return;
+            }
+
+            if (AutoConnectController)
+            {
+                // One automatic search finds the controller and fills the lists.
+                ScheduleWifiAutoConnect();
                 return;
             }
 
@@ -790,6 +840,7 @@ namespace SyncBox.ViewModels
             RequireAck = sanitized.RequireAck;
             AutoDetectWifi = sanitized.AutoDetectWifi;
             AutoFindOnNetwork = sanitized.AutoFindOnNetwork;
+            AutoConnectController = sanitized.AutoConnectController;
             WifiPassword = sanitized.WifiPassword;
             HorizontalLedCount = LedLimits.Clamp(sanitized.HorizontalLedCount);
             VerticalLedCount = LedLimits.Clamp(sanitized.VerticalLedCount);
@@ -853,6 +904,7 @@ namespace SyncBox.ViewModels
                 RequireAck = RequireAck,
                 AutoDetectWifi = AutoDetectWifi,
                 AutoFindOnNetwork = AutoFindOnNetwork,
+                AutoConnectController = AutoConnectController,
                 WifiPassword = WifiPassword,
                 HorizontalLedCount = HorizontalLedCount,
                 VerticalLedCount = VerticalLedCount,
@@ -952,65 +1004,59 @@ namespace SyncBox.ViewModels
 
         public bool CanConnect() => !IsDetecting && !IsNetworkBusy;
 
-        private async Task ConnectUdpAsync()
+        private async Task ConnectUdpAsync(bool automatic = false)
         {
-            string? networkNote = null;
-
-            if (networkNote is null && AutoFindOnNetwork)
+            if (!LedLimits.IsValidPort(Port))
             {
-                LanScanResult scan = await ScanNetworkAsync();
-                if (scan.Scanned && scan.Devices.Count == 0)
-                {
-                    Message(scan.Summary + " Falling back to the configured controller address.");
-                }
-                else
-                {
-                    LanDevice? device = LanDiscovery.ChooseControllerDevice(
-                        scan.Devices,
-                        SelectedLanDevice?.AddressText ?? IpAddress);
-
-                    if (device is not null)
-                    {
-                        SelectedLanDevice = device;
-                        IpAddress = device.AddressText;
-                        networkNote = $"Connected to the controller found on the network: {device.DisplayName}.";
-                    }
-                    else if (scan.Devices.Count > 0)
-                    {
-                        Message(scan.Summary + " Falling back to the configured controller address.");
-                    }
-                }
+                Message($"{Port} is not a valid UDP port.", isError: true);
+                return;
             }
 
-            if (networkNote is null && AutoDetectWifi)
+            if (automatic)
             {
-                // Nothing on the router answered: the controller may be running its own
-                // access point, so join the selected network when it is in range.
-                WifiJoinOutcome outcome = await JoinControllerWifiAsync();
-                if (outcome.Joined)
-                {
-                    networkNote = outcome.Summary;
-                    if (!string.IsNullOrWhiteSpace(outcome.ControllerAddress))
-                    {
-                        IpAddress = outcome.ControllerAddress!;
-                    }
-                }
-                else
-                {
-                    Message(outcome.Summary + " Falling back to the configured controller address.");
-                }
+                StatusText = "Searching on Wi-Fi...";
             }
 
-            if (!LedLimits.IsValidIp(IpAddress))
+            CancellationToken token = _wifiAutoConnectCancellation.Token;
+            WifiControllerTarget? target;
+            try
             {
-                Message($"'{IpAddress}' is not a valid IP address.", isError: true);
+                target = await FindWifiControllerAsync(
+                    allowConfiguredAddress: !automatic,
+                    allowAccessPointJoin: !automatic,
+                    token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            if (target is null)
+            {
+                string message = automatic
+                    ? "No Sync Box answered the Wi-Fi handshake yet. Check that the controller is powered on and joined to the same network, then press CONNECT."
+                    : $"No controller answered the handshake and '{IpAddress}' could not be reached. Check the network and press CONNECT again.";
+                NetworkStatusText = message;
+                StatusText = "No controller";
+                Message(message, isError: true);
+                return;
+            }
+
+            IpAddress = target.Address;
+            IsControllerDetected = target.Confirmed;
+            DeviceVersionText = target.FirmwareVersion ?? string.Empty;
+            RememberWifiController(target);
+
+            if (!LedLimits.IsValidIp(target.Address))
+            {
+                Message($"'{target.Address}' is not a valid IP address.", isError: true);
                 return;
             }
 
             ISyncTransport transport;
             try
             {
-                transport = new UdpTransport(IpAddress, Port);
+                transport = new UdpTransport(target.Address, Port);
                 transport.Open();
             }
             catch (Exception ex)
@@ -1020,10 +1066,253 @@ namespace SyncBox.ViewModels
                 return;
             }
 
-            string connectionNote = networkNote is null
-                ? $"UDP is connectionless: the controller is assumed to listen on {IpAddress}:{Port}."
-                : $"{networkNote} UDP is connectionless: the controller is assumed to listen on {IpAddress}:{Port}.";
-            FinishConnect(transport, connectionNote);
+            string note = target.Confirmed
+                ? $"{target.Summary} Wi-Fi UDP has no baud rate, so frames are sent as fast as the network allows."
+                : $"{target.Summary} UDP is connectionless: the controller is assumed to listen on {target.Address}:{Port}.";
+            FinishConnect(transport, note, target.Confirmed);
+        }
+
+        /// <summary>
+        /// Puts the address the controller answered from into the Device tab list, so the
+        /// combo shows what was found even when the answer came from a broadcast rather
+        /// than from the full network sweep.
+        /// </summary>
+        private void RememberWifiController(WifiControllerTarget target)
+        {
+            if (!IPAddress.TryParse(target.Address, out IPAddress? address))
+            {
+                return;
+            }
+
+            LanDevice? existing = LanDevices.FirstOrDefault(
+                device => string.Equals(device.AddressText, target.Address, StringComparison.OrdinalIgnoreCase));
+
+            if (existing is null)
+            {
+                existing = new LanDevice(
+                    address,
+                    hostName: null,
+                    macAddress: null,
+                    vendor: null,
+                    handshake: target.FirmwareVersion,
+                    ledPortOpen: true,
+                    service: null,
+                    responded: true,
+                    controllerAnswered: target.Confirmed);
+                LanDevices.Add(existing);
+                OnPropertyChanged(nameof(HasLanDevices));
+            }
+
+            SelectedLanDevice = existing;
+        }
+
+        /// <summary>
+        /// The Wi-Fi version of USB Detect. Four stages, cheapest first: the address used
+        /// last time, one broadcast handshake per subnet, the full network sweep that lists
+        /// names like <c>Sync-Box-V1</c>, and finally the controller's own access point.
+        /// Every stage asks with the same <c>AF 05 D1</c> preamble USB uses, so a reply
+        /// proves the ESP is really there. No baud rate exists anywhere in this path.
+        /// </summary>
+        private async Task<WifiControllerTarget?> FindWifiControllerAsync(
+            bool allowConfiguredAddress,
+            bool allowAccessPointJoin,
+            CancellationToken token)
+        {
+            int port = Port;
+
+            // 1. The address used last time: a DHCP lease usually survives a restart.
+            if (IPAddress.TryParse(IpAddress, out IPAddress? remembered))
+            {
+                NetworkStatusText = $"Asking {IpAddress}:{port} for the Sync Box handshake...";
+                UdpProbeResult probe = await UdpDiscovery.ProbeAsync(remembered, port, WifiFastProbeTimeout, token);
+                if (probe.Answered)
+                {
+                    return WifiControllerTarget.FromProbe(IpAddress, $"The controller at {IpAddress}", probe);
+                }
+            }
+
+            token.ThrowIfCancellationRequested();
+
+            // 2. One broadcast packet reaches every device on the LAN at once.
+            if (AutoFindOnNetwork && LanDiscovery.IsSupported)
+            {
+                IReadOnlyList<LocalSubnet> subnets = LanDiscovery.FindLocalSubnets();
+                IReadOnlyList<IPAddress> broadcasts = UdpDiscovery.BroadcastTargets(subnets.Select(subnet => subnet.Broadcast));
+                if (broadcasts.Count > 0)
+                {
+                    NetworkStatusText = "Asking every device on the network for the handshake (UDP broadcast, no baud rate)...";
+                    IReadOnlyList<UdpControllerDevice> found = await UdpDiscovery.DiscoverAsync(broadcasts, port, WifiBroadcastWindow, token);
+                    if (found.Count > 0)
+                    {
+                        UdpControllerDevice controller =
+                            found.FirstOrDefault(device => device.FirmwareVersion is not null) ?? found[0];
+                        IpAddress = controller.AddressText;
+                        return WifiControllerTarget.FromDiscovery(controller);
+                    }
+                }
+            }
+
+            token.ThrowIfCancellationRequested();
+
+            // 3. The full sweep with names, MAC addresses and mDNS. This is what lists
+            //    "Sync-Box-V1 192.168.1.7" in the Device tab.
+            if (AutoFindOnNetwork)
+            {
+                LanScanResult scan = await ScanNetworkAsync(token);
+                LanDevice? device = LanDiscovery.ChooseControllerDevice(
+                    scan.Devices,
+                    SelectedLanDevice?.AddressText ?? IpAddress);
+
+                if (device is not null)
+                {
+                    SelectedLanDevice = device;
+                    IpAddress = device.AddressText;
+                    UdpProbeResult probe = await UdpDiscovery.ProbeAsync(device.Address, port, WifiProbeTimeout, token);
+                    return WifiControllerTarget.FromLanDevice(device, probe);
+                }
+
+                if (scan.Devices.Count > 0)
+                {
+                    NetworkStatusText = scan.Summary + " None of those devices looks like the Sync Box controller.";
+                }
+            }
+
+            token.ThrowIfCancellationRequested();
+
+            // 4. Nothing on the router answered: the controller may be running its own
+            //    access point instead, so join the selected network when it is in range.
+            //    Joining a network changes this PC's connection, so it is never done by
+            //    the automatic search - only when CONNECT is pressed.
+            if (allowAccessPointJoin && AutoDetectWifi)
+            {
+                WifiJoinOutcome outcome = await JoinControllerWifiAsync();
+                if (outcome.Joined && LedLimits.IsValidIp(outcome.ControllerAddress) &&
+                    IPAddress.TryParse(outcome.ControllerAddress, out IPAddress? apAddress))
+                {
+                    IpAddress = outcome.ControllerAddress!;
+                    UdpProbeResult probe = await UdpDiscovery.ProbeAsync(apAddress, port, WifiProbeTimeout, token);
+                    return WifiControllerTarget.FromProbe(outcome.ControllerAddress!, outcome.Summary, probe);
+                }
+            }
+
+            if (!allowConfiguredAddress || !IPAddress.TryParse(IpAddress, out IPAddress? configured))
+            {
+                return null;
+            }
+
+            UdpProbeResult lastChance = await UdpDiscovery.ProbeAsync(configured, port, WifiProbeTimeout, token);
+            return WifiControllerTarget.FromProbe(IpAddress, $"The configured address {IpAddress}", lastChance);
+        }
+
+        /// <summary>
+        /// Starts the automatic Wi-Fi connect in the background. Called when Wi-Fi mode is
+        /// picked and when the window opens still in Wi-Fi mode; never runs twice at once.
+        /// </summary>
+        private void ScheduleWifiAutoConnect()
+        {
+            if (!UseWifi || !AutoConnectController || !_initialized || IsConnected ||
+                IsNetworkBusy || IsDetecting || _wifiAutoConnectRunning || _disposed)
+            {
+                return;
+            }
+
+            _wifiAutoConnectRunning = true;
+            _ = AutoConnectWifiAsync();
+        }
+
+        private async Task AutoConnectWifiAsync()
+        {
+            try
+            {
+                // Let the scans that started with the radio toggle finish first.
+                for (int attempt = 0; attempt < 80; attempt++)
+                {
+                    if (_disposed || !UseWifi || IsConnected)
+                    {
+                        return;
+                    }
+
+                    if (!IsNetworkBusy && !IsDetecting)
+                    {
+                        break;
+                    }
+
+                    await Task.Delay(250);
+                }
+
+                if (_disposed || !UseWifi || IsConnected || IsNetworkBusy || IsDetecting)
+                {
+                    return;
+                }
+
+                await ConnectUdpAsync(automatic: true);
+            }
+            catch (OperationCanceledException)
+            {
+                // Closing the app or leaving Wi-Fi mode cancels the automatic search.
+            }
+            catch (Exception ex)
+            {
+                Message("Automatic Wi-Fi connect failed: " + ex.Message, isError: true);
+            }
+            finally
+            {
+                _wifiAutoConnectRunning = false;
+            }
+        }
+
+        /// <summary>Where a Wi-Fi search found the controller and how sure it is.</summary>
+        private sealed class WifiControllerTarget
+        {
+            private WifiControllerTarget(string address, string? firmwareVersion, string summary, bool confirmed)
+            {
+                Address = address;
+                FirmwareVersion = firmwareVersion;
+                Summary = summary;
+                Confirmed = confirmed;
+            }
+
+            public string Address { get; }
+
+            public string? FirmwareVersion { get; }
+
+            /// <summary>Sentence that explains where the address came from.</summary>
+            public string Summary { get; }
+
+            /// <summary>True when a handshake reply or the LAN scan identified the controller.</summary>
+            public bool Confirmed { get; }
+
+            public static WifiControllerTarget FromProbe(string address, string origin, UdpProbeResult probe)
+            {
+                string summary = probe.FirmwareVersion is not null
+                    ? $"{origin} answered with \"{probe.FirmwareVersion}\"."
+                    : probe.Answered
+                        ? $"{origin} answered on the LED port."
+                        : $"Using {address}.";
+                return new WifiControllerTarget(address, probe.FirmwareVersion, summary, probe.Answered);
+            }
+
+            public static WifiControllerTarget FromDiscovery(UdpControllerDevice device)
+            {
+                string summary = device.FirmwareVersion is not null
+                    ? $"Found {device.FirmwareVersion} at {device.AddressText} with a broadcast handshake."
+                    : $"Found a controller at {device.AddressText} with a broadcast handshake.";
+                return new WifiControllerTarget(device.AddressText, device.FirmwareVersion, summary, true);
+            }
+
+            public static WifiControllerTarget FromLanDevice(LanDevice device, UdpProbeResult probe)
+            {
+                string summary = probe.FirmwareVersion is not null
+                    ? $"{device.DisplayName} answered with \"{probe.FirmwareVersion}\"."
+                    : probe.Answered
+                        ? $"{device.DisplayName} answered on the LED port."
+                        : $"Picked {device.DisplayName} from the network scan.";
+                return new WifiControllerTarget(
+                    device.AddressText,
+                    probe.FirmwareVersion ?? device.Handshake,
+                    summary,
+                    true);
+            }
         }
 
         [RelayCommand(CanExecute = nameof(CanFindNetworkDevices))]
@@ -1037,7 +1326,7 @@ namespace SyncBox.ViewModels
         /// Lists the devices the router has handed an address to and highlights the one
         /// that identifies as a SyncBox controller. Nothing is connected here.
         /// </summary>
-        private async Task<LanScanResult> ScanNetworkAsync()
+        private async Task<LanScanResult> ScanNetworkAsync(CancellationToken token = default)
         {
             if (IsNetworkBusy || IsDetecting)
             {
@@ -1054,7 +1343,8 @@ namespace SyncBox.ViewModels
 
             try
             {
-                using var budget = new CancellationTokenSource(LanScanBudget);
+                using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
+                budget.CancelAfter(LanScanBudget);
                 var progress = new Progress<string>(text => NetworkStatusText = text);
                 LanScanResult result = await Task.Run(
                     () => LanDiscovery.Scan(port, progress, budget.Token));
@@ -1062,6 +1352,10 @@ namespace SyncBox.ViewModels
                 ApplyLanDevices(result.Devices);
                 NetworkStatusText = result.Summary;
                 return result;
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -1197,6 +1491,7 @@ namespace SyncBox.ViewModels
 
             SyncBoxDevice device = outcome.Device!;
             ComPort = device.PortName;
+            DeviceVersionText = device.FirmwareVersion;
             IsControllerDetected = true;
 
             ISyncTransport transport;
@@ -1212,10 +1507,13 @@ namespace SyncBox.ViewModels
                 return;
             }
 
-            FinishConnect(transport, $"Controller answered the handshake: {device.FirmwareVersion} on {device.PortName}.");
+            FinishConnect(
+                transport,
+                $"Controller answered the handshake: {device.FirmwareVersion} on {device.PortName} at {device.BaudRate:N0} baud.",
+                verified: true);
         }
 
-        private void FinishConnect(ISyncTransport transport, string note)
+        private void FinishConnect(ISyncTransport transport, string note, bool verified = false)
         {
             if (transport is SerialTransport serial)
             {
@@ -1226,7 +1524,9 @@ namespace SyncBox.ViewModels
             DisposeTransport();
             _transport = transport;
             IsConnected = true;
-            ConnectionSummary = UseWifi ? transport.Name + " (unverified)" : transport.Name;
+            ConnectionSummary = UseWifi
+                ? transport.Name + (verified ? " (verified)" : " (unverified)")
+                : transport.Name;
             StatusText = "Connected";
             Message(note);
             SaveSettings();
@@ -2272,6 +2572,8 @@ namespace SyncBox.ViewModels
             DisposeTransport();
             _cancellation?.Dispose();
             _cancellation = null;
+
+            _wifiAutoConnectCancellation.Cancel();
             SaveSettings();
         }
 

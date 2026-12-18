@@ -580,7 +580,7 @@
                                 <Border Style="{StaticResource Card}">
                                     <StackPanel>
                                         <ContentControl Style="{StaticResource SectionHeader}" Content="CONTROLLER INTERFACE" />
-                                        <UniformGrid Columns="2" Height="40" Margin="0,0,0,14">
+                                        <UniformGrid Columns="2" Height="40" Margin="0,0,0,8">
                                             <RadioButton Content="USB SERIAL" Margin="0,0,4,0"
                                                          Style="{StaticResource SegmentedToggle}"
                                                          IsChecked="{Binding UseWifi, Converter={StaticResource InverseBool}}" />
@@ -588,6 +588,10 @@
                                                          Style="{StaticResource SegmentedToggle}"
                                                          IsChecked="{Binding UseWifi}" />
                                         </UniformGrid>
+
+                                        <TextBlock Text="{Binding TransportHint, Mode=OneWay}" FontSize="11.5"
+                                                   Foreground="{DynamicResource SyncFaintBrush}"
+                                                   TextWrapping="Wrap" Margin="0,0,0,14" />
 
                                         <StackPanel Visibility="{Binding UseWifi, Converter={StaticResource BoolToVisibility}, ConverterParameter=Inverse}">
                                             <Grid>
@@ -634,6 +638,10 @@
 
                                             <CheckBox Content="Find the controller automatically"
                                                       IsChecked="{Binding AutoFindOnNetwork}" Margin="0,12,0,0" />
+
+                                            <CheckBox Content="Connect automatically when it is found"
+                                                      IsChecked="{Binding AutoConnectController}" Margin="0,6,0,0"
+                                                      ToolTip="Connects the moment the controller answers the Wi-Fi handshake, like USB does." />
 
                                             <TextBlock Text="{Binding NetworkStatusText, Mode=OneWay}" FontSize="11.5"
                                                        Foreground="{DynamicResource SyncFaintBrush}"
@@ -1303,7 +1311,7 @@
                                 <Border Style="{StaticResource Card}">
                                     <StackPanel>
                                         <ContentControl Style="{StaticResource SectionHeader}" Content="GOOD TO KNOW" />
-                                        <TextBlock Text="&#x2022;  The serial link always runs at 1,000,000 baud and identifies the Sync Box firmware handshake automatically."
+                                        <TextBlock Text="&#x2022;  USB serial always runs at 1,000,000 baud. Over Wi-Fi there is no baud rate at all: the controller is found with the same handshake and frames travel at network speed."
                                                    FontSize="12" Foreground="{DynamicResource SyncMutedBrush}"
                                                    TextWrapping="Wrap" Margin="0,0,0,8" />
                                         <TextBlock Text="&#x2022;  Music Equalizer captures system playback (WASAPI loopback) or microphone audio across 10 octave bands (32 Hz to 16 kHz) with presets, dB faders and four LED visual modes."

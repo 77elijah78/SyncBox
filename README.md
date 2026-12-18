@@ -79,12 +79,39 @@ If the list is much shorter than the router's client list, the wireless network 
 probably isolating clients (AP isolation or a guest network): those devices cannot reach
 each other, so only the router is visible.
 
+## Automatic Wi-Fi connect (the Wi-Fi twin of USB Detect)
+
+Wi-Fi mode needs no address, port or baud rate typed by hand. Switching the interface to
+*WI-FI / UDP* (or starting the app in that mode) runs the same handshake USB Detect uses,
+over UDP, in four cheapest-first stages:
+
+1. **the address used last time** — a DHCP lease usually survives a restart, so this is
+   answered in well under a second;
+2. **one broadcast `AF 05 D1` per local subnet** (plus `255.255.255.255`), which reaches
+   every device on the LAN at once and collects the `Sync Box V1.0` banner from whichever
+   address DHCP handed the ESP;
+3. **the full network sweep** described above, which finds the controller by its name —
+   the `Sync-Box-V1` row from the router's client list — when the firmware does not answer
+   UDP at all;
+4. **the controller's own access point**, joined only when the first three found nothing.
+
+With *Connect automatically when it is found* ticked (`AutoConnectController`, on by
+default) the link opens as soon as a stage identifies the controller; the *Scan* and
+*Detect* buttons stay available for a manual retry. A handshake reply marks the connection
+`(verified)` in the status tooltip, while an assumed address keeps `(unverified)`.
+
+There is **no baud rate in Wi-Fi mode**: UDP is a network socket, so nothing is clamped to
+1,000,000 and frames are limited only by the network. The interface shows this next to the
+USB / Wi-Fi switch (`Wi-Fi / UDP · no baud rate`), and the serial rate is only ever
+applied to `SerialTransport`.
+
 ## Wi-Fi access point discovery (fallback)
 
 Some controllers create their own access point instead of joining the router. The
 *Wi-Fi networks in range* list shows **every** SSID Windows can see, with the names built
 from `SyncBox` sorted to the top, so the names are never hidden. *Scan* refreshes the
-list without connecting, and switching the interface to *WI-FI / UDP* scans at startup.
+list without connecting, and switching the interface to *WI-FI / UDP* searches for the
+controller (and connects, when *Connect automatically* is on) at startup.
 
 Joining is only a fallback: on connect SyncBox looks for the controller on the router
 first, and only when that turns up nothing does it join the selected network (or the
@@ -174,8 +201,9 @@ instant **Frost Light / Midnight Dark** theme switch (`IsDarkTheme` in `settings
   (`Brightness`, `Speed`, `Color Mode`, `Apply`, `Reset`), a 28-bar glowing neon
   `Preview` monitor with floor reflections, and `Quick Actions` (`Test LEDs`,
   `Calibrate`, `Settings`).
-* **Device** — USB serial / Wi-Fi UDP transport selection, controller discovery,
-  connection & streaming controls, perimeter LED counts, and live LED ring preview.
+* **Device** — USB serial / Wi-Fi UDP transport selection, controller discovery
+  (automatic find + connect in Wi-Fi mode, no baud rate involved), connection & streaming
+  controls, perimeter LED counts, and live LED ring preview.
 * **Equalizer** — Real-time 10-band spectrum analyzer, graphic equalizer presets and dB
   faders, input source (`System audio` / `Microphone`), LED visual modes, palettes, and
   audio dynamics.
@@ -213,5 +241,6 @@ Stored as JSON at `%LOCALAPPDATA%\SyncBox\settings.json` and saved on connect,
 disconnect and window close. Values are clamped on load, so a hand-edited or corrupt
 file cannot produce an invalid frame size. The optional Wi-Fi password is part of that
 file and is stored in plain text, so treat the file as sensitive. Network discovery is
-controlled by `AutoFindOnNetwork`, and the access-point fallback by
-`AutoDetectWifi`. `BaudRate` is always rewritten to 1,000,000 on load and save.
+controlled by `AutoFindOnNetwork`, the automatic connect by `AutoConnectController`, and
+the access-point fallback by `AutoDetectWifi`. `BaudRate` is always rewritten to 1,000,000
+on load and save and is only used by the serial transport; the Wi-Fi path never reads it.

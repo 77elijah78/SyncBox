@@ -21,6 +21,9 @@ namespace SyncBox.Services
 
         public bool AutoFindOnNetwork { get; set; } = true;
 
+        /// <summary>Connect on its own as soon as the controller answers over Wi-Fi.</summary>
+        public bool AutoConnectController { get; set; } = true;
+
         public string WifiPassword { get; set; } = string.Empty;
 
         public int HorizontalLedCount { get; set; } = 19;
