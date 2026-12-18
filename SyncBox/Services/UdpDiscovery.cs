@@ -46,11 +46,12 @@ namespace SyncBox.Services
     {
         public static readonly UdpProbeResult Silent = new(false, null, null);
 
-        public UdpProbeResult(bool answered, string? firmwareVersion, string? rawResponse)
+        public UdpProbeResult(bool answered, string? firmwareVersion, string? rawResponse, bool acknowledged = false)
         {
             Answered = answered;
             FirmwareVersion = firmwareVersion;
             RawResponse = rawResponse;
+            Acknowledged = acknowledged;
         }
 
         public bool Answered { get; }
@@ -58,6 +59,12 @@ namespace SyncBox.Services
         public string? FirmwareVersion { get; }
 
         public string? RawResponse { get; }
+
+        /// <summary>
+        /// True when the reply acknowledged something: the banner, the letter <c>O</c> or
+        /// an ACK frame. Acknowledged means the controller really processed a datagram.
+        /// </summary>
+        public bool Acknowledged { get; }
 
         /// <summary>True when the reply carried the <c>Sync Box</c> firmware banner.</summary>
         public bool IsController => FirmwareVersion is not null;
@@ -76,6 +83,14 @@ namespace SyncBox.Services
 
         /// <summary>Time the subnet broadcast question waits for any controller to answer.</summary>
         public static readonly TimeSpan DefaultBroadcastTimeout = TimeSpan.FromMilliseconds(900);
+
+        /// <summary>
+        /// Ports a Sync Box build may listen on. The configured port is always tried
+        /// first; these are only used when it stays completely silent, so a controller
+        /// running on another port is still found instead of a dead "connected" state.
+        /// </summary>
+        public static IReadOnlyList<int> DefaultPortCandidates { get; } =
+            new[] { 1234, 4210, 4321, 5005, 7777, 8080, 21324 };
 
         /// <summary>
         /// Sends the handshake preamble to one address and returns the firmware banner
@@ -142,7 +157,7 @@ namespace SyncBox.Services
                     return UdpProbeResult.Silent;
                 }
 
-                return ParseReply(buffer, read);
+                return ParseDatagram(buffer, read);
             }
             catch (Exception ex) when (ex is SocketException or ObjectDisposedException or ArgumentException)
             {
@@ -181,7 +196,7 @@ namespace SyncBox.Services
                     UdpReceiveResult reply = await client.ReceiveAsync(budget.Token).ConfigureAwait(false);
                     return reply.Buffer.Length == 0
                         ? UdpProbeResult.Silent
-                        : ParseReply(reply.Buffer, reply.Buffer.Length);
+                        : ParseDatagram(reply.Buffer, reply.Buffer.Length);
                 }
                 catch (OperationCanceledException) when (!token.IsCancellationRequested)
                 {
@@ -250,7 +265,7 @@ namespace SyncBox.Services
                             continue;
                         }
 
-                        UdpProbeResult parsed = ParseReply(buffer, read);
+                        UdpProbeResult parsed = ParseDatagram(buffer, read);
                         if (!answered.ContainsKey(from.Address.ToString()))
                         {
                             answered[from.Address.ToString()] = new UdpControllerDevice(
@@ -378,11 +393,211 @@ namespace SyncBox.Services
             await client.SendAsync(preamble, preamble.Length, target).ConfigureAwait(false);
         }
 
-        private static UdpProbeResult ParseReply(byte[] buffer, int read)
+        /// <summary>
+        /// Reads one datagram into a probe result: the banner when present, and whether
+        /// the bytes are an acknowledgement of a frame (the letter <c>O</c> or an ACK
+        /// envelope) so callers can tell "it is there" from "it is the controller".
+        /// </summary>
+        public static UdpProbeResult ParseDatagram(byte[] buffer, int length)
         {
-            string text = Encoding.ASCII.GetString(buffer, 0, read);
+            if (buffer is null || length <= 0)
+            {
+                return UdpProbeResult.Silent;
+            }
+
+            length = Math.Min(length, buffer.Length);
+            string text = Encoding.ASCII.GetString(buffer, 0, length);
             string? version = DeviceDiscovery.ExtractFirmwareVersion(text);
-            return new UdpProbeResult(true, version, text.Trim());
+            bool acknowledged = version is not null || LooksLikeAck(buffer.AsSpan(0, length));
+            return new UdpProbeResult(true, version, text.Trim(), acknowledged);
+        }
+
+        /// <summary>
+        /// Sends one black pixel frame - the smallest thing the firmware can actually
+        /// draw - and waits for an acknowledgement. This proves the LED path works, not
+        /// just that the device is reachable.
+        /// </summary>
+        public static UdpProbeResult ProbePixels(
+            IPAddress? address,
+            int port,
+            int ledCount,
+            TimeSpan timeout,
+            CancellationToken token = default)
+        {
+            if (address is null || !LedLimits.IsValidPort(port))
+            {
+                return UdpProbeResult.Silent;
+            }
+
+            if (timeout <= TimeSpan.Zero)
+            {
+                timeout = DefaultProbeTimeout;
+            }
+
+            if (token.IsCancellationRequested)
+            {
+                return UdpProbeResult.Silent;
+            }
+
+            try
+            {
+                using var client = CreateClient(timeout);
+                var endpoint = new IPEndPoint(address, port);
+                byte[] frame = BuildBlackFrame(ledCount);
+                client.Client.SendTo(frame, SocketFlags.None, endpoint);
+
+                var buffer = new byte[512];
+                EndPoint replyFrom = new IPEndPoint(IPAddress.Any, 0);
+                int read = client.Client.ReceiveFrom(buffer, ref replyFrom);
+                return ParseDatagram(buffer, read);
+            }
+            catch (Exception ex) when (ex is SocketException or ObjectDisposedException or ArgumentException)
+            {
+                return UdpProbeResult.Silent;
+            }
+        }
+
+        /// <summary>Async version of <see cref="ProbePixels"/>.</summary>
+        public static async Task<UdpProbeResult> ProbePixelsAsync(
+            IPAddress? address,
+            int port,
+            int ledCount,
+            TimeSpan timeout,
+            CancellationToken token = default)
+        {
+            return await Task.Run(
+                () => ProbePixels(address, port, ledCount, timeout, token),
+                token).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Broadcasts one black pixel frame to every subnet and collects the addresses
+        /// that acknowledged it. A build that ignores the text handshake still answers
+        /// this, because acknowledging pixel frames is how it acknowledges streaming.
+        /// </summary>
+        public static IReadOnlyList<UdpControllerDevice> DiscoverPixels(
+            IEnumerable<IPAddress>? broadcasts,
+            int port,
+            int ledCount,
+            TimeSpan timeout,
+            CancellationToken token = default)
+        {
+            if (broadcasts is null || !LedLimits.IsValidPort(port))
+            {
+                return Array.Empty<UdpControllerDevice>();
+            }
+
+            if (timeout <= TimeSpan.Zero)
+            {
+                timeout = DefaultBroadcastTimeout;
+            }
+
+            try
+            {
+                using var client = CreateClient(timeout);
+                List<IPEndPoint> targets = BuildTargets(broadcasts, port);
+                if (targets.Count == 0)
+                {
+                    return Array.Empty<UdpControllerDevice>();
+                }
+
+                byte[] frame = BuildBlackFrame(ledCount);
+                foreach (IPEndPoint target in targets)
+                {
+                    try
+                    {
+                        client.Client.SendTo(frame, SocketFlags.None, target);
+                    }
+                    catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
+                    {
+                    }
+                }
+
+                var answered = new Dictionary<string, UdpControllerDevice>(StringComparer.OrdinalIgnoreCase);
+                var buffer = new byte[512];
+                EndPoint replyFrom = new IPEndPoint(IPAddress.Any, 0);
+                DateTime deadline = DateTime.UtcNow + timeout;
+                while (DateTime.UtcNow < deadline && !token.IsCancellationRequested)
+                {
+                    try
+                    {
+                        int read = client.Client.ReceiveFrom(buffer, ref replyFrom);
+                        if (read <= 0 || replyFrom is not IPEndPoint from)
+                        {
+                            continue;
+                        }
+
+                        UdpProbeResult parsed = ParseDatagram(buffer, read);
+                        if (!parsed.Acknowledged)
+                        {
+                            continue;
+                        }
+
+                        if (!answered.ContainsKey(from.Address.ToString()))
+                        {
+                            answered[from.Address.ToString()] = new UdpControllerDevice(
+                                from.Address,
+                                port,
+                                parsed.FirmwareVersion,
+                                parsed.RawResponse ?? string.Empty);
+                        }
+                    }
+                    catch (SocketException)
+                    {
+                        break;
+                    }
+                }
+
+                return answered.Values
+                    .OrderBy(device => device.AddressText, StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+            }
+            catch (Exception ex) when (ex is SocketException or ObjectDisposedException or ArgumentException)
+            {
+                return Array.Empty<UdpControllerDevice>();
+            }
+        }
+
+        /// <summary>Async version of <see cref="DiscoverPixels"/>.</summary>
+        public static async Task<IReadOnlyList<UdpControllerDevice>> DiscoverPixelsAsync(
+            IEnumerable<IPAddress>? broadcasts,
+            int port,
+            int ledCount,
+            TimeSpan timeout,
+            CancellationToken token = default)
+        {
+            return await Task.Run(
+                () => DiscoverPixels(broadcasts, port, ledCount, timeout, token),
+                token).ConfigureAwait(false);
+        }
+
+        /// <summary>The black frame used for pixel probes; the firmware can draw it.</summary>
+        public static byte[] BuildBlackFrame(int ledCount)
+        {
+            ledCount = LedLimits.Clamp(ledCount);
+            byte[] frame = new byte[LedProtocol.FrameSize(ledCount)];
+            LedProtocol.WriteFrame(frame, LedFrameKind.Pixels, ledCount, new byte[ledCount * 3]);
+            return frame;
+        }
+
+        private static bool LooksLikeAck(ReadOnlySpan<byte> data)
+        {
+            if (LedProtocol.CountTextAcks(data) > 0)
+            {
+                return true;
+            }
+
+            bool ackFrame = false;
+            var reader = new LedFrameReader();
+            reader.FrameReceived += frame =>
+            {
+                if (frame.Kind == LedFrameKind.Ack)
+                {
+                    ackFrame = true;
+                }
+            };
+            reader.Append(data);
+            return ackFrame;
         }
     }
 }

@@ -92,8 +92,24 @@ over UDP, in four cheapest-first stages:
    address DHCP handed the ESP;
 3. **the full network sweep** described above, which finds the controller by its name —
    the `Sync-Box-V1` row from the router's client list — when the firmware does not answer
-   UDP at all;
+   UDP at all. When no row scores high enough (a controller that answers no ping, mDNS or
+   NetBIOS question, exactly what a `Sync-Box-V1` DHCP lease looks like), the app asks the
+   six most likely rows — Espressif hardware or an open LED port — to prove themselves with
+   a handshake or a frame acknowledgement, so an unrelated ESP device is never picked;
 4. **the controller's own access point**, joined only when the first three found nothing.
+
+Every stage asks in two ways: the text handshake first, then a single pixel frame. A build
+that never answers the handshake still acknowledges pixel frames, and that second answer is
+proof the LED path itself works. If the configured UDP port stays completely silent the app
+also asks the other ports a Sync Box build may use (`1234` first, then `4210`, `4321`,
+`5005`, `7777`, `8080`, `21324`) and moves the *UDP port* field to whichever answers, so a
+controller on another port no longer looks "connected" while every frame is dropped.
+
+Connecting then repeats the handshake on the streaming socket itself (some builds ignore
+pixel data until they have seen `AF 05 D1` from the sender) and sends one dim-white frame
+as a visible test. The status message says exactly what came back: the banner, an
+acknowledgement, or nothing at all — the last case usually means a wrong port or a Windows
+Firewall rule blocking the replies.
 
 With *Connect automatically when it is found* ticked (`AutoConnectController`, on by
 default) the link opens as soon as a stage identifies the controller; the *Scan* and
@@ -151,8 +167,10 @@ Every frame is a fixed-overhead envelope followed by RGB triplets, in LED order.
 
 Frame size is `5 + 3 * count + 1` bytes; the running total is shown in the LEDS tab.
 
-An optional ACK mode is available. When enabled the app waits up to 12 ms after each
-pixel frame and disables itself after eight consecutive misses.
+An optional ACK mode is available. When enabled the app waits up to 12 ms (60 ms over
+Wi-Fi, where round trips are longer) after each pixel frame and disables itself after eight
+consecutive misses. Over UDP the same letter/frame replies are read from the streaming
+socket in the background, so ACK mode is **not** switched off when Wi-Fi is selected.
 
 The controller can answer in either of two ways:
 
@@ -164,7 +182,7 @@ The controller can answer in either of two ways:
 Lowercase `o` (`6F`) is accepted as well. The letter is looked for directly in the bytes
 received from the device, which is safe because the controller never sends pixels back;
 binary frames are still parsed by the same reader as before. ACK mode costs frame rate,
-so it is off by default and unavailable over UDP.
+so it is off by default.
 
 The frame rate limit (60 FPS by default, 0 for unlimited) is always applied, so the
 capture loop never floods the link or pegs a core when no ACK is used.

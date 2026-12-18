@@ -24,6 +24,62 @@ namespace SyncBox.Tests
         }
 
         [Fact]
+        public void ABannerIsAlsoAnAcknowledgement()
+        {
+            UdpProbeResult result = UdpDiscovery.ParseDatagram(
+                Encoding.ASCII.GetBytes("Sync Box V1.0\r\n"), 15);
+
+            Assert.True(result.Answered);
+            Assert.True(result.Acknowledged);
+            Assert.True(result.IsController);
+        }
+
+        [Fact]
+        public void ThePlainLetterOAcknowledgesWithoutABanner()
+        {
+            UdpProbeResult result = UdpDiscovery.ParseDatagram(Encoding.ASCII.GetBytes("O"), 1);
+
+            Assert.True(result.Answered);
+            Assert.True(result.Acknowledged);
+            Assert.False(result.IsController);
+            Assert.Null(result.FirmwareVersion);
+        }
+
+        [Fact]
+        public void UnrelatedBytesAreAReplyButNeverAnAcknowledgement()
+        {
+            UdpProbeResult result = UdpDiscovery.ParseDatagram(Encoding.ASCII.GetBytes("xyz"), 3);
+
+            Assert.True(result.Answered);
+            Assert.False(result.Acknowledged);
+            Assert.False(result.IsController);
+        }
+
+        [Fact]
+        public void PortCandidatesStartAtTheDefaultAndHaveNoDuplicates()
+        {
+            Assert.Equal(1234, UdpDiscovery.DefaultPortCandidates[0]);
+            Assert.Equal(
+                UdpDiscovery.DefaultPortCandidates.Count,
+                UdpDiscovery.DefaultPortCandidates.Distinct().Count());
+        }
+
+        [Fact]
+        public void APixelFrameProbeIsAcknowledgedByAControllerThatDrawsIt()
+        {
+            using var device = new FakeController(acknowledgePixels: true);
+
+            UdpProbeResult result = UdpDiscovery.ProbePixels(
+                IPAddress.Loopback,
+                device.Port,
+                58,
+                TimeSpan.FromMilliseconds(1500));
+
+            Assert.True(result.Answered);
+            Assert.True(result.Acknowledged);
+        }
+
+        [Fact]
         public void AProbeResultKnowsTheDifferenceBetweenAReplyAndTheBanner()
         {
             var banner = new UdpProbeResult(true, "Sync Box V1.0", "Sync Box V1.0");
@@ -127,8 +183,11 @@ namespace SyncBox.Tests
             private readonly CancellationTokenSource _stop = new();
             private readonly Thread _worker;
 
-            public FakeController()
+            private readonly bool _acknowledgePixels;
+
+            public FakeController(bool acknowledgePixels = false)
             {
+                _acknowledgePixels = acknowledgePixels;
                 _client = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
                 Port = ((IPEndPoint)_client.Client.LocalEndPoint!).Port;
                 _worker = new Thread(Serve) { IsBackground = true };
@@ -148,6 +207,11 @@ namespace SyncBox.Tests
                         if (request.Length >= 3 && request[0] == 0xAF && request[1] == 0x05 && request[2] == 0xD1)
                         {
                             byte[] reply = Encoding.ASCII.GetBytes("Sync Box V1.0\r\n");
+                            _client.Send(reply, reply.Length, remote);
+                        }
+                        else if (_acknowledgePixels && LedProtocol.Verify(request))
+                        {
+                            byte[] reply = Encoding.ASCII.GetBytes("O");
                             _client.Send(reply, reply.Length, remote);
                         }
                     }

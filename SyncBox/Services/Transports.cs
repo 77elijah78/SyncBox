@@ -5,6 +5,7 @@ using System.IO.Ports;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
+using System.Threading;
 
 namespace SyncBox.Services
 {
@@ -211,19 +212,31 @@ namespace SyncBox.Services
     public sealed class UdpTransport : ISyncTransport
     {
         private const int MaxReportedFailures = 5;
+        private const int IdleReceiveTimeoutMs = 100;
 
         private readonly string _address;
         private readonly int _port;
+        private readonly LedFrameReader _reader = new();
         private UdpClient? _client;
         private IPEndPoint? _endpoint;
+        private IPEndPoint? _remote;
+        private Thread? _receiver;
+        private volatile bool _running;
         private int _failureCount;
+        private long _receivedReplies;
         private bool _disposed;
 
         public UdpTransport(string address, int port)
         {
             _address = address?.Trim() ?? string.Empty;
             _port = port;
+            _reader.FrameReceived += frame => FrameReceived?.Invoke(frame);
         }
+
+        public event Action<LedFrame>? FrameReceived;
+
+        /// <summary>Raised when the controller answers with the plain letter O instead of a frame.</summary>
+        public event Action? TextAckReceived;
 
         public string Name => $"UDP {_address}:{_port}";
 
@@ -234,6 +247,15 @@ namespace SyncBox.Services
         public long SentFrames { get; private set; }
 
         public long FailedFrames { get; private set; }
+
+        /// <summary>Datagrams the controller sent back on this socket.</summary>
+        public long ReceivedReplies => Interlocked.Read(ref _receivedReplies);
+
+        /// <summary>Banner the controller sent for the handshake on this socket, when it answered.</summary>
+        public string? ControllerVersion { get; private set; }
+
+        /// <summary>True when the controller answered the handshake on this socket.</summary>
+        public bool HandshakeAnswered { get; private set; }
 
         public void Open()
         {
@@ -258,10 +280,13 @@ namespace SyncBox.Services
 
             try
             {
-                _client = new UdpClient();
+                _client = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
+                _client.EnableBroadcast = true;
                 _client.Client.SetSocketOption(SocketOptionLevel.Socket,
                     SocketOptionName.SendTimeout, 200);
+                _client.Client.ReceiveTimeout = IdleReceiveTimeoutMs;
                 _endpoint = new IPEndPoint(address, _port);
+                _remote = new IPEndPoint(IPAddress.Any, 0);
                 LastError = null;
             }
             catch (Exception ex)
@@ -281,7 +306,7 @@ namespace SyncBox.Services
 
             try
             {
-                _client.Send(data.ToArray(), data.Length, _endpoint);
+                _client.Client.SendTo(data, SocketFlags.None, _endpoint);
                 SentFrames++;
                 LastError = null;
             }
@@ -295,12 +320,212 @@ namespace SyncBox.Services
             }
         }
 
+        /// <summary>
+        /// Asks the firmware for its banner on the streaming socket itself, exactly like
+        /// the serial handshake. Some controller builds ignore pixel frames until they
+        /// have seen <c>AF 05 D1</c> from the sender, so this runs before streaming.
+        /// </summary>
+        public UdpProbeResult Handshake(TimeSpan timeout)
+        {
+            if (!IsOpen || _client is null || _endpoint is null)
+            {
+                return UdpProbeResult.Silent;
+            }
+
+            if (timeout <= TimeSpan.Zero)
+            {
+                timeout = UdpDiscovery.DefaultProbeTimeout;
+            }
+
+            try
+            {
+                _client.Client.ReceiveTimeout = (int)Math.Clamp(timeout.TotalMilliseconds, 50, 5000);
+                byte[] preamble = DeviceDiscovery.Preamble.ToArray();
+                _client.Send(preamble, preamble.Length, _endpoint);
+
+                UdpProbeResult reply = ReadReply();
+                if (reply.Answered)
+                {
+                    HandshakeAnswered = true;
+                    if (reply.FirmwareVersion is not null)
+                    {
+                        ControllerVersion = reply.FirmwareVersion;
+                    }
+                }
+
+                return reply;
+            }
+            catch (Exception ex) when (ex is SocketException or ObjectDisposedException or InvalidOperationException)
+            {
+                return UdpProbeResult.Silent;
+            }
+            finally
+            {
+                RestoreIdleTimeout();
+            }
+        }
+
+        /// <summary>
+        /// Sends one black pixel frame and waits for the controller to acknowledge it.
+        /// This is the only proof that the LED path itself works over UDP.
+        /// </summary>
+        public UdpProbeResult VerifyPixels(int ledCount, TimeSpan timeout)
+        {
+            if (!IsOpen || _client is null || _endpoint is null)
+            {
+                return UdpProbeResult.Silent;
+            }
+
+            ledCount = LedLimits.Clamp(ledCount);
+            if (timeout <= TimeSpan.Zero)
+            {
+                timeout = UdpDiscovery.DefaultProbeTimeout;
+            }
+
+            try
+            {
+                _client.Client.ReceiveTimeout = (int)Math.Clamp(timeout.TotalMilliseconds, 50, 5000);
+                byte[] frame = new byte[LedProtocol.FrameSize(ledCount)];
+
+                // A dim white frame, not black: connecting visibly lights the strip for a
+                // moment, so a dropped frame is obvious instead of looking like "off".
+                byte[] pixels = new byte[ledCount * 3];
+                pixels.AsSpan().Fill(48);
+                LedProtocol.WriteFrame(frame, LedFrameKind.Pixels, ledCount, pixels);
+                _client.Client.SendTo(frame, SocketFlags.None, _endpoint);
+
+                UdpProbeResult reply = ReadReply();
+                if (reply.Answered && ControllerVersion is null)
+                {
+                    ControllerVersion = reply.FirmwareVersion;
+                }
+
+                return reply;
+            }
+            catch (Exception ex) when (ex is SocketException or ObjectDisposedException or InvalidOperationException)
+            {
+                return UdpProbeResult.Silent;
+            }
+            finally
+            {
+                RestoreIdleTimeout();
+            }
+        }
+
+        /// <summary>Starts collecting ACK letters and ACK frames in the background.</summary>
+        public void StartListening()
+        {
+            if (!IsOpen || _running)
+            {
+                return;
+            }
+
+            _running = true;
+            _receiver = new Thread(ReceiveLoop)
+            {
+                IsBackground = true,
+                Name = "SyncBox UDP receiver"
+            };
+            _receiver.Start();
+        }
+
+        private UdpProbeResult ReadReply()
+        {
+            if (_client is null || _remote is null)
+            {
+                return UdpProbeResult.Silent;
+            }
+
+            byte[] data = _client.Receive(ref _remote);
+            if (data.Length == 0)
+            {
+                return UdpProbeResult.Silent;
+            }
+
+            Interlocked.Increment(ref _receivedReplies);
+            return UdpDiscovery.ParseDatagram(data, data.Length);
+        }
+
+        private void RestoreIdleTimeout()
+        {
+            try
+            {
+                if (_client is not null)
+                {
+                    _client.Client.ReceiveTimeout = IdleReceiveTimeoutMs;
+                }
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+
+        private void ReceiveLoop()
+        {
+            var buffer = new byte[2048];
+            while (_running)
+            {
+                try
+                {
+                    UdpClient? client = _client;
+                    if (client is null || _remote is null)
+                    {
+                        return;
+                    }
+
+                    int read = client.Client.ReceiveFrom(buffer, ref _remote);
+                    if (read <= 0)
+                    {
+                        continue;
+                    }
+
+                    Interlocked.Increment(ref _receivedReplies);
+                    ReadOnlySpan<byte> chunk = buffer.AsSpan(0, read);
+                    int textAcks = LedProtocol.CountTextAcks(chunk);
+                    _reader.Append(chunk);
+
+                    for (int index = 0; index < textAcks; index++)
+                    {
+                        TextAckReceived?.Invoke();
+                    }
+                }
+                catch (SocketException ex) when (ex.SocketErrorCode is SocketError.TimedOut or SocketError.WouldBlock)
+                {
+                    // Idle socket: nothing arrived in the last 100 ms.
+                }
+                catch (SocketException ex) when (ex.SocketErrorCode == SocketError.ConnectionReset)
+                {
+                    // ICMP port unreachable from an earlier datagram; keep listening.
+                }
+                catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException or ArgumentException)
+                {
+                    return;
+                }
+                catch (SocketException)
+                {
+                    return;
+                }
+            }
+        }
+
         public void Close()
         {
+            _running = false;
+            _reader.Reset();
+
+            Thread? receiver = _receiver;
+            _receiver = null;
+
             UdpClient? client = _client;
             _client = null;
             _endpoint = null;
+            _remote = null;
             client?.Dispose();
+
+            if (receiver is not null && receiver != Thread.CurrentThread)
+            {
+                receiver.Join(TimeSpan.FromMilliseconds(250));
+            }
         }
 
         public void Dispose()
