@@ -65,6 +65,29 @@ namespace SyncBox.Tests
         }
 
         [Fact]
+        public void ThePortSweepFindsAControllerOnAnUnusualPort()
+        {
+            using var device = new FakeController();
+
+            IReadOnlyList<int> ports = UdpDiscovery.SweepPorts(
+                IPAddress.Loopback,
+                Math.Max(1, device.Port - 8),
+                Math.Min(65535, device.Port + 8),
+                TimeSpan.FromMilliseconds(200),
+                chunkSize: 32);
+
+            Assert.Contains(device.Port, ports);
+        }
+
+        [Fact]
+        public void AnEmptyPortRangeIsRejectedWithoutScanning()
+        {
+            Assert.Empty(UdpDiscovery.SweepPorts(IPAddress.Loopback, 0, 10, TimeSpan.FromMilliseconds(20)));
+            Assert.Empty(UdpDiscovery.SweepPorts(null, 1, 10, TimeSpan.FromMilliseconds(20)));
+            Assert.Empty(UdpDiscovery.SweepPorts(IPAddress.Loopback, 500, 100, TimeSpan.FromMilliseconds(20)));
+        }
+
+        [Fact]
         public void APixelFrameProbeIsAcknowledgedByAControllerThatDrawsIt()
         {
             using var device = new FakeController(acknowledgePixels: true);

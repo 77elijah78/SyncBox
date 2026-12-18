@@ -558,6 +558,123 @@ namespace SyncBox.Services
             }
         }
 
+        /// <summary>
+        /// Asks every UDP port on one address for the handshake. This is the last resort
+        /// when the configured port and the usual candidates stay silent: a firmware that
+        /// listens on an unusual port is still found, because the reply names its own
+        /// source port. Send and receive are interleaved in chunks so a full 1-65535 scan
+        /// costs a few seconds instead of minutes.
+        /// </summary>
+        public static IReadOnlyList<int> SweepPorts(
+            IPAddress? address,
+            int firstPort,
+            int lastPort,
+            TimeSpan settle,
+            int chunkSize = 1024,
+            CancellationToken token = default)
+        {
+            if (address is null || firstPort < 1 || lastPort > 65535 || firstPort > lastPort)
+            {
+                return Array.Empty<int>();
+            }
+
+            if (settle <= TimeSpan.Zero)
+            {
+                settle = TimeSpan.FromMilliseconds(30);
+            }
+
+            chunkSize = Math.Clamp(chunkSize, 32, 8192);
+            var ports = new List<int>();
+            byte[] preamble = DeviceDiscovery.Preamble.ToArray();
+            var buffer = new byte[512];
+            EndPoint replyFrom = new IPEndPoint(IPAddress.Any, 0);
+
+            try
+            {
+                using var client = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
+                client.Client.ReceiveTimeout = 0;
+
+                for (int chunkStart = firstPort; chunkStart <= lastPort; chunkStart += chunkSize)
+                {
+                    token.ThrowIfCancellationRequested();
+                    int chunkEnd = Math.Min(lastPort, chunkStart + chunkSize - 1);
+
+                    for (int port = chunkStart; port <= chunkEnd; port++)
+                    {
+                        try
+                        {
+                            client.Client.SendTo(preamble, SocketFlags.None, new IPEndPoint(address, port));
+                        }
+                        catch (SocketException)
+                        {
+                            // Some ports are refused by a local filter; keep going.
+                        }
+
+                        if ((port & 0x1FF) == 0 && token.IsCancellationRequested)
+                        {
+                            return ports;
+                        }
+                    }
+
+                    DateTime deadline = DateTime.UtcNow + settle;
+                    while (DateTime.UtcNow < deadline && !token.IsCancellationRequested)
+                    {
+                        if (!client.Client.Poll(1000, SelectMode.SelectRead))
+                        {
+                            continue;
+                        }
+
+                        int read;
+                        try
+                        {
+                            read = client.Client.ReceiveFrom(buffer, ref replyFrom);
+                        }
+                        catch (SocketException)
+                        {
+                            continue;
+                        }
+
+                        if (read <= 0 || replyFrom is not IPEndPoint from)
+                        {
+                            continue;
+                        }
+
+                        UdpProbeResult parsed = ParseDatagram(buffer, read);
+                        if (parsed.Answered && !ports.Contains(from.Port))
+                        {
+                            ports.Insert(0, from.Port);
+                        }
+
+                        // The banner (or an acknowledgement) is the controller itself:
+                        // there is no reason to keep knocking on 65k more doors.
+                        if (parsed.IsController || parsed.Acknowledged)
+                        {
+                            return ports;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is SocketException or ObjectDisposedException or ArgumentException)
+            {
+            }
+
+            return ports;
+        }
+
+        /// <summary>Async version of <see cref="SweepPorts"/>.</summary>
+        public static async Task<IReadOnlyList<int>> SweepPortsAsync(
+            IPAddress? address,
+            int firstPort,
+            int lastPort,
+            TimeSpan settle,
+            int chunkSize = 1024,
+            CancellationToken token = default)
+        {
+            return await Task.Run(
+                () => SweepPorts(address, firstPort, lastPort, settle, chunkSize, token),
+                token).ConfigureAwait(false);
+        }
+
         /// <summary>Async version of <see cref="DiscoverPixels"/>.</summary>
         public static async Task<IReadOnlyList<UdpControllerDevice>> DiscoverPixelsAsync(
             IEnumerable<IPAddress>? broadcasts,

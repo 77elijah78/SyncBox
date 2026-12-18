@@ -102,8 +102,10 @@ Every stage asks in two ways: the text handshake first, then a single pixel fram
 that never answers the handshake still acknowledges pixel frames, and that second answer is
 proof the LED path itself works. If the configured UDP port stays completely silent the app
 also asks the other ports a Sync Box build may use (`1234` first, then `4210`, `4321`,
-`5005`, `7777`, `8080`, `21324`) and moves the *UDP port* field to whichever answers, so a
-controller on another port no longer looks "connected" while every frame is dropped.
+`5005`, `7777`, `8080`, `21324`) and, when those are silent too, sweeps **every port from 1
+to 65535** with the handshake in chunks and takes the port the reply came from. The *UDP
+port* field moves to whichever answers, so a controller on an unusual port no longer looks
+"connected" while every frame is dropped.
 
 Connecting then repeats the handshake on the streaming socket itself (some builds ignore
 pixel data until they have seen `AF 05 D1` from the sender) and sends one dim-white frame

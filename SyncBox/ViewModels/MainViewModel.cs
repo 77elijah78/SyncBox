@@ -1388,22 +1388,47 @@ namespace SyncBox.ViewModels
                 token.ThrowIfCancellationRequested();
                 NetworkStatusText = $"Nothing on port {Port}. Asking {address}:{candidate}...";
 
-                UdpProbeResult probe = await UdpDiscovery.ProbeAsync(
-                    address, candidate, WifiFastProbeTimeout, token);
-                if (probe.Answered)
-                {
-                    return candidate;
-                }
-
-                UdpProbeResult pixels = await UdpDiscovery.ProbePixelsAsync(
-                    address, candidate, TotalLedCount, WifiFastProbeTimeout, token);
-                if (pixels.Acknowledged)
+                if (await PortAnswersAsync(address, candidate, WifiFastProbeTimeout, token))
                 {
                     return candidate;
                 }
             }
 
+            // The usual ports are not enough: ask every port, which is what finds a
+            // firmware that listens on something unusual. The reply names its own port.
+            NetworkStatusText = $"Asking every UDP port on {address} for the handshake (a few seconds)...";
+            IReadOnlyList<int> answers = await UdpDiscovery.SweepPortsAsync(
+                address, 1, 65535, TimeSpan.FromMilliseconds(30), 1024, token);
+
+            foreach (int port in answers)
+            {
+                token.ThrowIfCancellationRequested();
+                NetworkStatusText = $"Checking the answer from UDP port {port}...";
+                if (await PortAnswersAsync(address, port, WifiProbeTimeout, token))
+                {
+                    return port;
+                }
+            }
+
             return null;
+        }
+
+        /// <summary>True when the port answers the handshake or acknowledges a frame.</summary>
+        private async Task<bool> PortAnswersAsync(
+            IPAddress address,
+            int port,
+            TimeSpan timeout,
+            CancellationToken token)
+        {
+            UdpProbeResult probe = await UdpDiscovery.ProbeAsync(address, port, timeout, token);
+            if (probe.Answered)
+            {
+                return true;
+            }
+
+            UdpProbeResult pixels = await UdpDiscovery.ProbePixelsAsync(
+                address, port, TotalLedCount, timeout, token);
+            return pixels.Acknowledged;
         }
 
         /// <summary>

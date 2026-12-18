@@ -1341,7 +1341,7 @@
                                                    TextWrapping="Wrap" Margin="0,2,0,10" />
                                         <TextBlock Text="Connected over Wi-Fi but the LEDs stay dark" FontWeight="SemiBold" FontSize="12"
                                                    Foreground="{DynamicResource SyncTextBrush}" />
-                                        <TextBlock Text="The UDP port must match the firmware. SyncBox asks 1234 first, then 4210, 4321, 5005, 7777, 8080 and 21324, and moves the UDP PORT field to whichever answers. If none answer, add SyncBox to Windows Firewall (private network) - the handshake and the ACK replies need inbound UDP."
+                                        <TextBlock Text="The UDP port must match the firmware. SyncBox asks 1234 first, then 4210, 4321, 5005, 7777, 8080 and 21324, and finally every port from 1 to 65535, moving the UDP PORT field to whichever answers. If nothing answers, add SyncBox to Windows Firewall (private network) - the handshake and the ACK replies need inbound UDP."
                                                    FontSize="11.5" Foreground="{DynamicResource SyncFaintBrush}"
                                                    TextWrapping="Wrap" Margin="0,2,0,10" />
                                         <TextBlock Text="Nothing lights up" FontWeight="SemiBold" FontSize="12"
