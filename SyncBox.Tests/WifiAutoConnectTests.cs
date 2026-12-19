@@ -12,7 +12,7 @@ namespace SyncBox.Tests
         [Fact]
         public void TheWifiTransportNeverTakesABaudRate()
         {
-            ConstructorInfo constructor = Assert.Single(typeof(UdpTransport).GetConstructors());
+            ConstructorInfo constructor = Assert.Single(typeof(TcpTransport).GetConstructors());
 
             Assert.Equal(
                 new[] { typeof(string), typeof(int) },
@@ -76,6 +76,21 @@ namespace SyncBox.Tests
             {
                 File.Delete(path);
             }
+        }
+
+        [Fact]
+        public void TheWifiPortDefaultsToTelnet()
+        {
+            Assert.Equal(23, new AppSettings().Port);
+            Assert.Equal(TcpDiscovery.DefaultPort, new AppSettings().Sanitized().Port);
+        }
+
+        [Fact]
+        public void AnOldUdpSettingsFileMovesToTheTelnetPort()
+        {
+            var settings = new AppSettings { Port = 1234 }.Sanitized();
+
+            Assert.Equal(TcpDiscovery.DefaultPort, settings.Port);
         }
 
         [Fact]

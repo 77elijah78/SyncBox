@@ -37,7 +37,8 @@ namespace SyncBox.Services
 
         public string IpAddress { get; set; } = "192.168.4.1";
 
-        public int Port { get; set; } = 1234;
+        /// <summary>Telnet port the Wi-Fi link uses; the firmware listens on 23.</summary>
+        public int Port { get; set; } = TcpDiscovery.DefaultPort;
 
         public double Brightness { get; set; } = 0.85;
 
@@ -78,7 +79,14 @@ namespace SyncBox.Services
             HorizontalLedCount = LedLimits.Clamp(HorizontalLedCount);
             VerticalLedCount = LedLimits.Clamp(VerticalLedCount);
             BaudRate = LedLimits.FixedBaudRate;
-            Port = LedLimits.IsValidPort(Port) ? Port : 1234;
+            // 1234 was the old UDP default; the controller speaks Telnet on port 23, so a
+            // settings file from that version is migrated instead of failing to connect.
+            if (Port == 1234)
+            {
+                Port = TcpDiscovery.DefaultPort;
+            }
+
+            Port = LedLimits.IsValidPort(Port) ? Port : TcpDiscovery.DefaultPort;
             Brightness = Math.Clamp(Brightness, 0.0, 1.0);
             Gamma = Math.Clamp(Gamma, 0.2, 5.0);
             Saturation = Math.Clamp(Saturation, 0.0, 3.0);

@@ -213,7 +213,7 @@
                                 <!-- Card 2: Connection Type -->
                                 <Button Grid.Column="1" Style="{StaticResource KpiCardButton}" Margin="6,0,6,0"
                                         Command="{Binding SwitchConnectionTypeCommand}"
-                                        ToolTip="Click to toggle between USB Serial and Wi-Fi / UDP.">
+                                        ToolTip="Click to toggle between USB Serial and the Wi-Fi Telnet link.">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
@@ -584,7 +584,7 @@
                                             <RadioButton Content="USB SERIAL" Margin="0,0,4,0"
                                                          Style="{StaticResource SegmentedToggle}"
                                                          IsChecked="{Binding UseWifi, Converter={StaticResource InverseBool}}" />
-                                            <RadioButton Content="WI-FI / UDP" Margin="4,0,0,0"
+                                            <RadioButton Content="WI-FI / TELNET" Margin="4,0,0,0"
                                                          Style="{StaticResource SegmentedToggle}"
                                                          IsChecked="{Binding UseWifi}" />
                                         </UniformGrid>
@@ -653,7 +653,7 @@
                                                     <TextBox Text="{Binding IpAddress, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True, NotifyOnValidationError=True}" />
                                                 </StackPanel>
                                                 <StackPanel Margin="5,0,0,0">
-                                                    <TextBlock Text="UDP PORT" Style="{StaticResource FieldLabel}" />
+                                                    <TextBlock Text="TELNET PORT" Style="{StaticResource FieldLabel}" />
                                                     <TextBox Text="{Binding Port, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True, NotifyOnValidationError=True}" />
                                                 </StackPanel>
                                             </UniformGrid>
@@ -1250,7 +1250,7 @@
                                             <StackPanel Grid.Column="1" Margin="12,0,0,0">
                                                 <TextBlock Text="Choose the interface" FontWeight="SemiBold"
                                                            Foreground="{DynamicResource SyncTextBrush}" />
-                                                <TextBlock Text="Pick USB Serial or Wi-Fi / UDP on Home or inside the Device tab." FontSize="11.5"
+                                                <TextBlock Text="Pick USB Serial or WI-FI / TELNET on Home or inside the Device tab." FontSize="11.5"
                                                            Foreground="{DynamicResource SyncFaintBrush}"
                                                            TextWrapping="Wrap" Margin="0,2,0,0" />
                                             </StackPanel>
@@ -1311,7 +1311,7 @@
                                 <Border Style="{StaticResource Card}">
                                     <StackPanel>
                                         <ContentControl Style="{StaticResource SectionHeader}" Content="GOOD TO KNOW" />
-                                        <TextBlock Text="&#x2022;  USB serial always runs at 1,000,000 baud. Over Wi-Fi there is no baud rate at all: the controller is found with the same handshake and frames travel at network speed."
+                                        <TextBlock Text="&#x2022;  USB serial always runs at 1,000,000 baud. Over Wi-Fi there is no baud rate at all: the app opens the firmware's Telnet server on TCP port 23, asks the same AF 05 D1 status question, and streams frames at network speed."
                                                    FontSize="12" Foreground="{DynamicResource SyncMutedBrush}"
                                                    TextWrapping="Wrap" Margin="0,0,0,8" />
                                         <TextBlock Text="&#x2022;  Music Equalizer captures system playback (WASAPI loopback) or microphone audio across 10 octave bands (32 Hz to 16 kHz) with presets, dB faders and four LED visual modes."
@@ -1341,7 +1341,7 @@
                                                    TextWrapping="Wrap" Margin="0,2,0,10" />
                                         <TextBlock Text="Connected over Wi-Fi but the LEDs stay dark" FontWeight="SemiBold" FontSize="12"
                                                    Foreground="{DynamicResource SyncTextBrush}" />
-                                        <TextBlock Text="The UDP port must match the firmware. SyncBox asks 1234 first, then 4210, 4321, 5005, 7777, 8080 and 21324, and finally every port from 1 to 65535, moving the UDP PORT field to whichever answers. If nothing answers, add SyncBox to Windows Firewall (private network) - the handshake and the ACK replies need inbound UDP."
+                                        <TextBlock Text="The firmware serves the same AF 05 D1 status question over Wi-Fi through a Telnet server on TCP port 23. Keep TELNET PORT at 23 unless the firmware was changed, check that the controller and this PC are on the same router, and allow SyncBox through Windows Firewall on private networks if the connection is refused."
                                                    FontSize="11.5" Foreground="{DynamicResource SyncFaintBrush}"
                                                    TextWrapping="Wrap" Margin="0,2,0,10" />
                                         <TextBlock Text="Nothing lights up" FontWeight="SemiBold" FontSize="12"

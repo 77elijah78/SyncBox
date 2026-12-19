@@ -30,14 +30,8 @@ namespace SyncBox.ViewModels
         private static readonly TimeSpan WifiJoinBudget = TimeSpan.FromSeconds(40);
         private static readonly TimeSpan LanScanBudget = TimeSpan.FromSeconds(12);
 
-        /// <summary>Fast UDP handshake check of the address used last time.</summary>
-        private static readonly TimeSpan WifiFastProbeTimeout = TimeSpan.FromMilliseconds(450);
-
         /// <summary>Handshake wait when a specific candidate address is probed.</summary>
         private static readonly TimeSpan WifiProbeTimeout = TimeSpan.FromMilliseconds(700);
-
-        /// <summary>Window a subnet broadcast question waits for the controller.</summary>
-        private static readonly TimeSpan WifiBroadcastWindow = TimeSpan.FromMilliseconds(900);
 
         private readonly SettingsService _settingsService;
         private readonly LedSampler _sampler = new();
@@ -169,7 +163,7 @@ namespace SyncBox.ViewModels
         private string ipAddress = "192.168.4.1";
 
         [ObservableProperty]
-        private int port = 1234;
+        private int port = TcpDiscovery.DefaultPort;
 
         [ObservableProperty]
         private double globalBrightness = 0.85;
@@ -401,11 +395,12 @@ namespace SyncBox.ViewModels
             : (string.IsNullOrWhiteSpace(ComPort) ? "Auto (1M)" : ComPort);
 
         /// <summary>
-        /// One line that explains the link. UDP is a network socket, so there is no baud
-        /// rate at all in Wi-Fi mode; only the serial link has the fixed 1,000,000 rate.
+        /// One line that explains the link. Wi-Fi is the firmware's Telnet server on TCP
+        /// port 23, so there is no baud rate at all in that mode; only the serial link has
+        /// the fixed 1,000,000 rate.
         /// </summary>
         public string TransportHint => UseWifi
-            ? "Wi-Fi / UDP \u00B7 no baud rate \u2014 frames go at network speed"
+            ? "Wi-Fi / Telnet (TCP 23) \u00B7 no baud rate \u2014 frames go at network speed"
             : "USB serial \u00B7 fixed 1,000,000 baud";
 
         public string SidebarDeviceName => !string.IsNullOrWhiteSpace(DeviceVersionText)
@@ -844,7 +839,7 @@ namespace SyncBox.ViewModels
             VerticalLedCount = LedLimits.Clamp(sanitized.VerticalLedCount);
             ComPort = sanitized.ComPort;
             IpAddress = sanitized.IpAddress;
-            Port = LedLimits.IsValidPort(sanitized.Port) ? sanitized.Port : 1234;
+            Port = LedLimits.IsValidPort(sanitized.Port) ? sanitized.Port : TcpDiscovery.DefaultPort;
             GlobalBrightness = Math.Clamp(sanitized.Brightness, 0.0, 1.0);
             Gamma = Math.Clamp(sanitized.Gamma, 0.2, 5.0);
             Saturation = Math.Clamp(sanitized.Saturation, 0.0, 3.0);
@@ -993,7 +988,7 @@ namespace SyncBox.ViewModels
 
             if (UseWifi)
             {
-                await ConnectUdpAsync();
+                await ConnectWifiAsync();
                 return;
             }
 
@@ -1002,11 +997,11 @@ namespace SyncBox.ViewModels
 
         public bool CanConnect() => !IsDetecting && !IsNetworkBusy;
 
-        private async Task ConnectUdpAsync(bool automatic = false)
+        private async Task ConnectWifiAsync(bool automatic = false)
         {
             if (!LedLimits.IsValidPort(Port))
             {
-                Message($"{Port} is not a valid UDP port.", isError: true);
+                Message($"{Port} is not a valid port.", isError: true);
                 return;
             }
 
@@ -1032,8 +1027,8 @@ namespace SyncBox.ViewModels
             if (target is null)
             {
                 string message = automatic
-                    ? "No Sync Box answered the Wi-Fi handshake yet. Check that the controller is powered on and joined to the same network, then press CONNECT."
-                    : $"No controller answered the handshake and '{IpAddress}' could not be reached. Check the network and press CONNECT again.";
+                    ? $"No Sync Box answered on {IpAddress}:{Port} yet. Check that the controller is powered on and on the same network, then press CONNECT."
+                    : $"No controller answered the status question on {IpAddress}:{Port}. Check the address and the Telnet port, then press CONNECT again.";
                 NetworkStatusText = message;
                 StatusText = "No controller";
                 Message(message, isError: true);
@@ -1052,10 +1047,10 @@ namespace SyncBox.ViewModels
                 return;
             }
 
-            UdpTransport transport;
+            TcpTransport transport;
             try
             {
-                transport = new UdpTransport(target.Address, target.Port);
+                transport = new TcpTransport(target.Address, target.Port);
                 transport.Open();
             }
             catch (Exception ex)
@@ -1065,18 +1060,12 @@ namespace SyncBox.ViewModels
                 return;
             }
 
-            // Finish the handshake on the socket that will carry the frames. Some builds
-            // ignore pixel data until they have seen AF 05 D1 from the sender, and the
-            // reply is the only proof that this address and port really are the controller.
+            // Repeat the status question on the streaming socket. TCP is a real connection,
+            // so this says whether the Telnet server is the Sync Box firmware instead of
+            // assuming it.
             NetworkStatusText = $"Talking to {target.Address}:{target.Port}...";
-            UdpProbeResult link = await Task.Run(() => transport.Handshake(WifiProbeTimeout));
-            if (!link.Answered)
-            {
-                int probeLedCount = TotalLedCount;
-                link = await Task.Run(() => transport.VerifyPixels(probeLedCount, WifiProbeTimeout));
-            }
-
-            bool verified = link.Answered || target.Acknowledged;
+            HandshakeProbe link = await Task.Run(() => transport.Handshake(WifiProbeTimeout));
+            bool verified = link.Answered || target.Confirmed;
             string? linkedVersion = link.FirmwareVersion ?? transport.ControllerVersion;
             if (!string.IsNullOrWhiteSpace(linkedVersion))
             {
@@ -1086,27 +1075,36 @@ namespace SyncBox.ViewModels
             string note;
             if (link.FirmwareVersion is not null)
             {
-                note = $"{target.Summary} The streaming socket answered the handshake with \"{link.FirmwareVersion}\". " +
-                       "Wi-Fi UDP has no baud rate, so frames are sent as fast as the network allows.";
+                note = $"{target.Summary} The Telnet socket answered the status question with \"{link.FirmwareVersion}\" " +
+                       $"and a dim-white test frame was sent; Wi-Fi has no baud rate.";
+            }
+            else if (link.Acknowledged)
+            {
+                note = $"{target.Summary} The Telnet socket answered the status question and a dim-white test frame " +
+                       "was sent; Wi-Fi has no baud rate.";
             }
             else if (link.Answered)
             {
-                note = $"{target.Summary} The streaming socket acknowledged a dim-white test frame on port {target.Port}. " +
-                       "Wi-Fi UDP has no baud rate, so frames are sent as fast as the network allows.";
+                note = $"{target.Summary} The Telnet socket answered, but not with the Sync Box banner. " +
+                       "A dim-white test frame was still sent.";
             }
             else
             {
-                note = $"{target.Summary} Nothing answered on {target.Address}:{target.Port}: the controller may use " +
-                       "another port, or Windows Firewall may be blocking the replies. Frames are still being sent.";
+                note = $"{target.Summary} The Telnet socket is open on {target.Address}:{target.Port}, but the " +
+                       "controller did not answer the status question. A dim-white test frame was sent anyway.";
             }
 
             FinishConnect(transport, note, verified);
+
+            // One dim-white frame, sent after the receiver thread started so a firmware
+            // acknowledgement is counted like any other frame. This is the visible proof
+            // that the LED path works, not just the socket.
+            transport.SendTestFrame(TotalLedCount);
         }
 
         /// <summary>
         /// Puts the address the controller answered from into the Device tab list, so the
-        /// combo shows what was found even when the answer came from a broadcast rather
-        /// than from the full network sweep.
+        /// combo shows what was found even when it was reached without a full sweep.
         /// </summary>
         private void RememberWifiController(WifiControllerTarget target)
         {
@@ -1138,69 +1136,35 @@ namespace SyncBox.ViewModels
         }
 
         /// <summary>
-        /// The Wi-Fi version of USB Detect. Every stage asks the controller to prove it is
-        /// there - the serial handshake first, then a black pixel frame whose
-        /// acknowledgement also proves the LED path works. Stages, cheapest first: the
-        /// address used last time, one broadcast per subnet, the full network sweep, then
-        /// the controller's own access point (manual connect only). No baud rate exists in
-        /// this path.
+        /// The Wi-Fi version of USB Detect. The firmware exposes a Telnet server on TCP
+        /// port 23 and answers the same <c>AF 05 D1</c> status question as the serial port
+        /// with <c>Sync Box V1.0</c>, so every stage simply asks that exact question:
+        /// first the address used last time, then the network sweep (names, MACs, ARP)
+        /// with its best candidates probed in parallel, then the controller's own access
+        /// point - and only on CONNECT, never automatically. No baud rate exists here.
         /// </summary>
         private async Task<WifiControllerTarget?> FindWifiControllerAsync(
             bool allowConfiguredAddress,
             bool allowAccessPointJoin,
             CancellationToken token)
         {
+            int port = Port;
+
             // 1. The address used last time: a DHCP lease usually survives a restart.
             if (IPAddress.TryParse(IpAddress, out IPAddress? remembered))
             {
-                NetworkStatusText = $"Asking {IpAddress} for the Sync Box handshake...";
-                WifiControllerTarget? rememberedTarget = await ProbeWifiAddressAsync(
-                    IpAddress,
-                    $"The controller at {IpAddress}",
-                    allowPortDetection: true,
-                    token);
-
-                if (rememberedTarget is not null)
+                NetworkStatusText = $"Asking {IpAddress}:{port} for the Sync Box status banner...";
+                HandshakeProbe probe = await TcpDiscovery.ProbeAsync(remembered, port, WifiProbeTimeout, token);
+                if (probe.Answered)
                 {
-                    return rememberedTarget;
+                    return WifiControllerTarget.FromProbe(IpAddress, port, $"The controller at {IpAddress}", probe);
                 }
             }
 
             token.ThrowIfCancellationRequested();
 
-            // 2. One broadcast packet reaches every device on the LAN at once: first the
-            //    text handshake, then a black pixel frame for builds that only answer
-            //    pixel data.
-            if (AutoFindOnNetwork && LanDiscovery.IsSupported)
-            {
-                IReadOnlyList<IPAddress> broadcasts = UdpDiscovery.BroadcastTargets(
-                    LanDiscovery.FindLocalSubnets().Select(subnet => subnet.Broadcast));
-
-                NetworkStatusText = "Broadcasting the handshake to every device on the network (UDP, no baud rate)...";
-                IReadOnlyList<UdpControllerDevice> found =
-                    await UdpDiscovery.DiscoverAsync(broadcasts, Port, WifiBroadcastWindow, token);
-
-                if (found.Count == 0)
-                {
-                    NetworkStatusText = "Broadcasting a test frame to every device on the network...";
-                    found = await UdpDiscovery.DiscoverPixelsAsync(
-                        broadcasts, Port, TotalLedCount, WifiBroadcastWindow, token);
-                }
-
-                if (found.Count > 0)
-                {
-                    UdpControllerDevice controller =
-                        found.FirstOrDefault(device => device.FirmwareVersion is not null) ?? found[0];
-                    IpAddress = controller.AddressText;
-                    Port = controller.Port;
-                    return WifiControllerTarget.FromDiscovery(controller);
-                }
-            }
-
-            token.ThrowIfCancellationRequested();
-
-            // 3. The full sweep with names, MAC addresses and mDNS. This is what lists
-            //    "Sync-Box-V1 192.168.1.7" in the Device tab.
+            // 2. TCP has no broadcast, so the sweep supplies the candidates: the controller
+            //    by name when it is visible, otherwise the few rows that could be an ESP.
             if (AutoFindOnNetwork)
             {
                 LanScanResult scan = await ScanNetworkAsync(token);
@@ -1212,20 +1176,21 @@ namespace SyncBox.ViewModels
                 {
                     SelectedLanDevice = device;
                     IpAddress = device.AddressText;
+                    NetworkStatusText = $"Asking {device.AddressText}:{port} for the Sync Box status banner...";
 
-                    WifiControllerTarget? lanTarget = await ProbeWifiAddressAsync(
-                        device.AddressText,
-                        device.DisplayName,
-                        allowPortDetection: true,
-                        token);
+                    HandshakeProbe probe = await TcpDiscovery.ProbeAsync(
+                        device.Address, port, WifiProbeTimeout, token);
 
-                    return lanTarget ?? WifiControllerTarget.FromLanDevice(device, UdpProbeResult.Silent, Port);
+                    if (probe.Answered)
+                    {
+                        return WifiControllerTarget.FromLanDevice(device, probe, port);
+                    }
                 }
 
-                // No device passed the name/MAC threshold. Ask the plausible ones directly:
-                // only a real handshake or a real frame acknowledgement is accepted, so a
-                // random ESP smart plug cannot be mistaken for the controller.
-                WifiControllerTarget? answered = await ProbeLanCandidatesAsync(scan.Devices, token);
+                // No name/MAC match, or the named row stayed silent: ask the plausible
+                // rows directly. Only a real banner reply counts, so another ESP device
+                // is never mistaken for the controller.
+                WifiControllerTarget? answered = await ProbeLanCandidatesAsync(scan.Devices, port, token);
                 if (answered is not null)
                 {
                     return answered;
@@ -1233,16 +1198,15 @@ namespace SyncBox.ViewModels
 
                 if (scan.Devices.Count > 0)
                 {
-                    NetworkStatusText = scan.Summary + " None of those devices answered the Sync Box handshake.";
+                    NetworkStatusText = scan.Summary + " None of those devices answered the Sync Box status question.";
                 }
             }
 
             token.ThrowIfCancellationRequested();
 
-            // 4. Nothing on the router answered: the controller may be running its own
-            //    access point instead, so join the selected network when it is in range.
-            //    Joining a network changes this PC's connection, so it is never done by
-            //    the automatic search - only when CONNECT is pressed.
+            // 3. Nothing on the router answered: the controller may be running its own
+            //    access point instead. Joining a network changes this PC's connection, so
+            //    it only happens on a manual CONNECT.
             if (allowAccessPointJoin && AutoDetectWifi)
             {
                 WifiJoinOutcome outcome = await JoinControllerWifiAsync();
@@ -1250,13 +1214,11 @@ namespace SyncBox.ViewModels
                 {
                     string address = outcome.ControllerAddress!;
                     IpAddress = address;
-                    WifiControllerTarget? apTarget = await ProbeWifiAddressAsync(
-                        address,
-                        outcome.Summary,
-                        allowPortDetection: true,
-                        token);
+                    HandshakeProbe probe = IPAddress.TryParse(address, out IPAddress? apAddress)
+                        ? await TcpDiscovery.ProbeAsync(apAddress, port, WifiProbeTimeout, token)
+                        : HandshakeProbe.Silent;
 
-                    return apTarget ?? WifiControllerTarget.FromProbe(address, Port, outcome.Summary, UdpProbeResult.Silent);
+                    return WifiControllerTarget.FromProbe(address, port, outcome.Summary, probe);
                 }
             }
 
@@ -1265,173 +1227,59 @@ namespace SyncBox.ViewModels
                 return null;
             }
 
-            UdpProbeResult lastChance = await UdpDiscovery.ProbeAsync(configured, Port, WifiProbeTimeout, token);
-            return WifiControllerTarget.FromProbe(IpAddress, Port, $"The configured address {IpAddress}", lastChance);
+            // Manual CONNECT always tries the configured address, answered or not, so a
+            // slow controller still gets a socket instead of a refusal.
+            HandshakeProbe lastChance = await TcpDiscovery.ProbeAsync(configured, port, WifiProbeTimeout, token);
+            return WifiControllerTarget.FromProbe(IpAddress, port, $"The configured address {IpAddress}", lastChance);
         }
 
         /// <summary>
-        /// Asks the few devices that could be the controller - Espressif hardware or an open
-        /// LED port - to prove it. A handshake or a frame acknowledgement is the only
-        /// accepted proof, so an unrelated ESP device is never picked just because it is an
-        /// ESP.
+        /// Asks up to twelve devices at once - an open TCP 23 port first, then Espressif
+        /// hardware and SyncBox-style names - to answer the status question. Parallel probes keep the
+        /// search under a couple of seconds even when several rows are silent.
         /// </summary>
         private async Task<WifiControllerTarget?> ProbeLanCandidatesAsync(
             IReadOnlyList<LanDevice> devices,
+            int port,
             CancellationToken token)
         {
+            // An open Telnet port is the strongest sign available without the banner, so
+            // those rows are asked first; Espressif hardware and SyncBox-style names follow.
             List<LanDevice> candidates = devices
                 .Where(device => !device.IsGateway && !device.IsLocalMachine)
-                .Where(device => device.Score >= 55 || device.LedPortOpen)
-                .OrderByDescending(device => device.Score)
-                .Take(6)
+                .Where(device => device.Score >= 40 || device.LedPortOpen)
+                .OrderByDescending(device => (device.LedPortOpen ? 1000 : 0) + device.Score)
+                .Take(12)
                 .ToList();
 
-            foreach (LanDevice candidate in candidates)
-            {
-                token.ThrowIfCancellationRequested();
-                NetworkStatusText = $"Asking {candidate.AddressText} for the Sync Box handshake...";
-
-                WifiControllerTarget? found = await ProbeWifiAddressAsync(
-                    candidate.AddressText,
-                    candidate.AddressText,
-                    allowPortDetection: false,
-                    token);
-
-                if (found is not null)
-                {
-                    SelectedLanDevice = candidate;
-                    IpAddress = candidate.AddressText;
-                    return found;
-                }
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// Tries one address: the handshake, then a black pixel frame, then - when asked -
-        /// the other ports a Sync Box build may listen on. Returns null when the address
-        /// never answered. A port that answers is written to <see cref="Port"/> so the
-        /// interface follows it.
-        /// </summary>
-        private async Task<WifiControllerTarget?> ProbeWifiAddressAsync(
-            string address,
-            string origin,
-            bool allowPortDetection,
-            CancellationToken token)
-        {
-            if (!IPAddress.TryParse(address, out IPAddress? ip))
+            if (candidates.Count == 0)
             {
                 return null;
             }
 
-            UdpProbeResult probe = await UdpDiscovery.ProbeAsync(ip, Port, WifiProbeTimeout, token);
-            if (probe.Answered)
-            {
-                return WifiControllerTarget.FromProbe(address, Port, origin, probe);
-            }
+            NetworkStatusText = $"Asking {candidates.Count} devices for the Sync Box status banner...";
 
-            UdpProbeResult pixels = await UdpDiscovery.ProbePixelsAsync(
-                ip, Port, TotalLedCount, WifiProbeTimeout, token);
-            if (pixels.Acknowledged)
-            {
-                return WifiControllerTarget.FromProbe(address, Port, origin, pixels);
-            }
+            Task<HandshakeProbe>[] probes = candidates
+                .Select(candidate => TcpDiscovery.ProbeAsync(candidate.Address, port, WifiProbeTimeout, token))
+                .ToArray();
 
-            // Port guessing only makes sense on a subnet this PC is actually on; a stale
-            // address from another network must not cost a dozen timeouts.
-            if (!allowPortDetection || !IsOnLocalSubnet(ip))
-            {
-                return null;
-            }
+            HandshakeProbe[] replies = await Task.WhenAll(probes);
 
-            int? detected = await DetectControllerPortAsync(ip, token);
-            if (detected is not int port)
+            for (int index = 0; index < candidates.Count; index++)
             {
-                return null;
-            }
-
-            Port = port;
-            UdpProbeResult retry = await UdpDiscovery.ProbeAsync(ip, port, WifiProbeTimeout, token);
-            if (!retry.Answered)
-            {
-                retry = await UdpDiscovery.ProbePixelsAsync(ip, port, TotalLedCount, WifiProbeTimeout, token);
-            }
-
-            return retry.Answered
-                ? WifiControllerTarget.FromProbe(address, port, origin, retry)
-                : null;
-        }
-
-        private static bool IsOnLocalSubnet(IPAddress address)
-        {
-            try
-            {
-                return LanDiscovery.FindLocalSubnets().Any(subnet => subnet.Contains(address));
-            }
-            catch
-            {
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// Asks the other ports a Sync Box build may listen on. A controller that answers
-        /// on 4210 instead of 1234 otherwise looks connected while every frame is dropped.
-        /// </summary>
-        private async Task<int?> DetectControllerPortAsync(IPAddress address, CancellationToken token)
-        {
-            foreach (int candidate in UdpDiscovery.DefaultPortCandidates)
-            {
-                if (candidate == Port)
+                HandshakeProbe reply = replies[index];
+                if (!reply.Answered)
                 {
                     continue;
                 }
 
-                token.ThrowIfCancellationRequested();
-                NetworkStatusText = $"Nothing on port {Port}. Asking {address}:{candidate}...";
-
-                if (await PortAnswersAsync(address, candidate, WifiFastProbeTimeout, token))
-                {
-                    return candidate;
-                }
-            }
-
-            // The usual ports are not enough: ask every port, which is what finds a
-            // firmware that listens on something unusual. The reply names its own port.
-            NetworkStatusText = $"Asking every UDP port on {address} for the handshake (a few seconds)...";
-            IReadOnlyList<int> answers = await UdpDiscovery.SweepPortsAsync(
-                address, 1, 65535, TimeSpan.FromMilliseconds(30), 1024, token);
-
-            foreach (int port in answers)
-            {
-                token.ThrowIfCancellationRequested();
-                NetworkStatusText = $"Checking the answer from UDP port {port}...";
-                if (await PortAnswersAsync(address, port, WifiProbeTimeout, token))
-                {
-                    return port;
-                }
+                LanDevice candidate = candidates[index];
+                SelectedLanDevice = candidate;
+                IpAddress = candidate.AddressText;
+                return WifiControllerTarget.FromLanDevice(candidate, reply, port);
             }
 
             return null;
-        }
-
-        /// <summary>True when the port answers the handshake or acknowledges a frame.</summary>
-        private async Task<bool> PortAnswersAsync(
-            IPAddress address,
-            int port,
-            TimeSpan timeout,
-            CancellationToken token)
-        {
-            UdpProbeResult probe = await UdpDiscovery.ProbeAsync(address, port, timeout, token);
-            if (probe.Answered)
-            {
-                return true;
-            }
-
-            UdpProbeResult pixels = await UdpDiscovery.ProbePixelsAsync(
-                address, port, TotalLedCount, timeout, token);
-            return pixels.Acknowledged;
         }
 
         /// <summary>
@@ -1475,7 +1323,7 @@ namespace SyncBox.ViewModels
                     return;
                 }
 
-                await ConnectUdpAsync(automatic: true);
+                await ConnectWifiAsync(automatic: true);
             }
             catch (OperationCanceledException)
             {
@@ -1522,23 +1370,23 @@ namespace SyncBox.ViewModels
             /// <summary>True when the address answered or the LAN scan identified it.</summary>
             public bool Confirmed { get; }
 
-            /// <summary>True when the address answered a handshake or a pixel frame.</summary>
+            /// <summary>True when the address answered the status question itself.</summary>
             public bool Acknowledged { get; }
 
             public static WifiControllerTarget FromProbe(
                 string address,
                 int port,
                 string origin,
-                UdpProbeResult probe)
+                HandshakeProbe probe)
             {
                 string summary;
                 if (probe.FirmwareVersion is not null)
                 {
-                    summary = $"{origin} answered the handshake with \"{probe.FirmwareVersion}\" on port {port}.";
+                    summary = $"{origin} answered the status question with \"{probe.FirmwareVersion}\" on port {port}.";
                 }
                 else if (probe.Acknowledged)
                 {
-                    summary = $"{origin} acknowledged a test frame on port {port}.";
+                    summary = $"{origin} answered the status question on port {port}.";
                 }
                 else if (probe.Answered)
                 {
@@ -1558,26 +1406,12 @@ namespace SyncBox.ViewModels
                     probe.Acknowledged);
             }
 
-            public static WifiControllerTarget FromDiscovery(UdpControllerDevice device)
-            {
-                string summary = device.FirmwareVersion is not null
-                    ? $"Found {device.FirmwareVersion} at {device.AddressText} with a broadcast handshake."
-                    : $"Found a controller at {device.AddressText} with a broadcast test frame.";
-                return new WifiControllerTarget(
-                    device.AddressText,
-                    device.Port,
-                    device.FirmwareVersion,
-                    summary,
-                    true,
-                    true);
-            }
-
-            public static WifiControllerTarget FromLanDevice(LanDevice device, UdpProbeResult probe, int port)
+            public static WifiControllerTarget FromLanDevice(LanDevice device, HandshakeProbe probe, int port)
             {
                 string summary = probe.FirmwareVersion is not null
-                    ? $"{device.DisplayName} answered with \"{probe.FirmwareVersion}\"."
-                    : probe.Acknowledged
-                        ? $"{device.DisplayName} acknowledged a test frame on port {port}."
+                    ? $"{device.DisplayName} answered the status question with \"{probe.FirmwareVersion}\"."
+                    : probe.Answered
+                        ? $"{device.DisplayName} answered the status question on port {port}."
                         : $"Picked {device.DisplayName} from the network scan.";
                 return new WifiControllerTarget(
                     device.AddressText,
@@ -1794,11 +1628,11 @@ namespace SyncBox.ViewModels
                 serial.FrameReceived += OnDeviceFrame;
                 serial.TextAckReceived += OnTextAck;
             }
-            else if (transport is UdpTransport udp)
+            else if (transport is TcpTransport tcp)
             {
-                udp.FrameReceived += OnDeviceFrame;
-                udp.TextAckReceived += OnTextAck;
-                udp.StartListening();
+                tcp.FrameReceived += OnDeviceFrame;
+                tcp.TextAckReceived += OnTextAck;
+                tcp.StartListening();
             }
 
             DisposeTransport();
@@ -2861,10 +2695,10 @@ namespace SyncBox.ViewModels
                 serial.FrameReceived -= OnDeviceFrame;
                 serial.TextAckReceived -= OnTextAck;
             }
-            else if (transport is UdpTransport udp)
+            else if (transport is TcpTransport tcp)
             {
-                udp.FrameReceived -= OnDeviceFrame;
-                udp.TextAckReceived -= OnTextAck;
+                tcp.FrameReceived -= OnDeviceFrame;
+                tcp.TextAckReceived -= OnTextAck;
             }
 
             transport?.Dispose();

@@ -308,7 +308,7 @@ namespace SyncBox.Tests
             Assert.Equal(1, settings.HorizontalLedCount);
             Assert.Equal(LedLimits.MaxLedCount, settings.VerticalLedCount);
             Assert.Equal(LedLimits.FixedBaudRate, settings.BaudRate);
-            Assert.Equal(1234, settings.Port);
+            Assert.Equal(Services.TcpDiscovery.DefaultPort, settings.Port);
             Assert.Equal(1.0, settings.Brightness);
             Assert.Equal(0.2, settings.Gamma);
             Assert.Equal(3.0, settings.Saturation);

@@ -1,7 +1,8 @@
 # SyncBox
 
 Windows desktop app that captures the screen, an application window, or live system audio
-and streams synchronized colours to an addressable LED strip over USB serial or Wi-Fi UDP.
+and streams synchronized colours to an addressable LED strip over USB serial or the
+firmware's Wi-Fi **Telnet** link on TCP port 23.
 
 ## Build and run
 
@@ -55,22 +56,30 @@ merged so the list looks like the router's own client table:
    timeout. A router that answers ARP for the whole subnet (proxy ARP, common on guest and
    mobile networks) cannot fake this: only a powered device answers its own ping.
 2. **The ARP table**, which supplies the MAC address of every device this PC has talked
-   to. One `AF 05 D1` datagram is sent to every address plus a broadcast copy so the table
-   fills in for hosts that were never contacted. A MAC used by many addresses belongs to
+   to. A few datagrams are sent to every address plus a broadcast copy so the table fills
+   in for hosts that were never contacted. A MAC used by many addresses belongs to
    the router, not to a device, and is dropped — that is what used to turn a /24 into 255
    fake rows.
 3. **mDNS, SSDP and NetBIOS**, asked in parallel for 900 ms, which turn an address into a
    name (`Living Room TV`, `DESKTOP-ABC`, `SyncBox-D4F1`) and also reach devices a router
    hides behind proxy ARP. UPnP devices are asked for their `friendlyName`.
 
+4. **The Telnet status question.** TCP has no broadcast, so the addresses from steps 1-3
+   are asked `AF 05 D1` on **TCP port 23**, which is where the firmware serves Telnet.
+   Only hosts that could be the controller are asked - Espressif hardware, a name that
+   already looks like the SyncBox, or an address that answered the handshake burst - so a
+   scan never opens a socket to every device on the network. A `Sync Box V1.0` answer
+   names the row and scores it 100; an open port 23 with a custom banner scores 60 and
+   stays a candidate instead of a claim.
+
 An address is listed when it is the gateway (*Router*), this PC, answered a ping or one of
 the name questions, or has its own MAC address. A device without a name is still listed —
 that is what a phone with a randomised MAC looks like — with its MAC in place of a name.
 Addresses that exist only because the router answered ARP for them are dropped.
 
-Scoring for the controller: handshake **100**, any answer on the LED port **92**, host name
-`SyncBox`/`Sync-Box-V1` style **85-95** (same matching rules as the serial path), open LED
-port **60**, Espressif MAC **55**, anything else **10**. Devices at or above **80** are
+Scoring for the controller: `Sync Box` banner **100**, any other answer on the Telnet port
+**92**, host name `SyncBox`/`Sync-Box-V1` style **85-95** (same matching rules as the
+serial path), open port 23 **60**, Espressif MAC **55**, anything else **10**. Devices at or above **80** are
 picked automatically. Choosing a row fills *Controller IP*; *Scan* runs the same lookup
 without connecting. DNS lookups run in parallel with a 200 ms timeout and a 2.5 s budget,
 so a scan finishes in about two seconds.
@@ -81,54 +90,50 @@ each other, so only the router is visible.
 
 ## Automatic Wi-Fi connect (the Wi-Fi twin of USB Detect)
 
-Wi-Fi mode needs no address, port or baud rate typed by hand. Switching the interface to
-*WI-FI / UDP* (or starting the app in that mode) runs the same handshake USB Detect uses,
-over UDP, in four cheapest-first stages:
+Wi-Fi mode needs no address, port or baud rate typed by hand. The firmware exposes a
+**Telnet server on TCP port 23** that answers the same `AF 05 D1` status question as the
+serial port with `Sync Box V1.0` - verified on both transports - so a banner reply is the
+only thing the app accepts as "the controller is here". Switching the interface to
+*WI-FI / TELNET* (or starting the app in that mode) runs the search in three
+cheapest-first stages:
 
-1. **the address used last time** — a DHCP lease usually survives a restart, so this is
+1. **the address used last time** - a DHCP lease usually survives a restart, so this is
    answered in well under a second;
-2. **one broadcast `AF 05 D1` per local subnet** (plus `255.255.255.255`), which reaches
-   every device on the LAN at once and collects the `Sync Box V1.0` banner from whichever
-   address DHCP handed the ESP;
-3. **the full network sweep** described above, which finds the controller by its name —
-   the `Sync-Box-V1` row from the router's client list — when the firmware does not answer
-   UDP at all. When no row scores high enough (a controller that answers no ping, mDNS or
-   NetBIOS question, exactly what a `Sync-Box-V1` DHCP lease looks like), the app asks the
-   six most likely rows — Espressif hardware or an open LED port — to prove themselves with
-   a handshake or a frame acknowledgement, so an unrelated ESP device is never picked;
-4. **the controller's own access point**, joined only when the first three found nothing.
+2. **the network sweep** described above. Its address list supplies the candidates, and
+   every row that could be the controller - an open TCP 23 port first, then Espressif
+   hardware and SyncBox-style names - is asked the status question **in parallel**. The
+   controller is therefore identified by its own `Sync Box V1.0` banner rather than
+   guessed from a name, and an unrelated ESP device is never picked;
+3. **the controller's own access point**, joined only on a manual *CONNECT*, because
+   joining a network changes how this PC is connected.
 
-Every stage asks in two ways: the text handshake first, then a single pixel frame. A build
-that never answers the handshake still acknowledges pixel frames, and that second answer is
-proof the LED path itself works. If the configured UDP port stays completely silent the app
-also asks the other ports a Sync Box build may use (`1234` first, then `4210`, `4321`,
-`5005`, `7777`, `8080`, `21324`) and, when those are silent too, sweeps **every port from 1
-to 65535** with the handshake in chunks and takes the port the reply came from. The *UDP
-port* field moves to whichever answers, so a controller on an unusual port no longer looks
-"connected" while every frame is dropped.
+Connecting opens the Telnet socket and repeats the status question on the streaming socket
+itself, then sends one dim-white frame: if the status line reports the banner, the LED path
+is proven, not just the socket. The same `AA 55` frames the USB path uses are then written
+to that socket - Telnet carries a byte stream, so the wire format is byte-for-byte
+identical.
 
-Connecting then repeats the handshake on the streaming socket itself (some builds ignore
-pixel data until they have seen `AF 05 D1` from the sender) and sends one dim-white frame
-as a visible test. The status message says exactly what came back: the banner, an
-acknowledgement, or nothing at all — the last case usually means a wrong port or a Windows
-Firewall rule blocking the replies.
+**Port 23 is the only port used.** The *TELNET PORT* field defaults to 23 and exists only
+for a firmware that was changed; the old `1234`/`4210`/... candidate list and the full
+1-65535 sweep are gone, and a settings file from a UDP build is migrated to 23 on load.
 
 With *Connect automatically when it is found* ticked (`AutoConnectController`, on by
 default) the link opens as soon as a stage identifies the controller; the *Scan* and
-*Detect* buttons stay available for a manual retry. A handshake reply marks the connection
-`(verified)` in the status tooltip, while an assumed address keeps `(unverified)`.
+*Detect* buttons stay available for a manual retry. A banner reply marks the connection
+`(verified)` in the status tooltip, while an address that accepted the socket but stayed
+silent keeps `(unverified)`.
 
-There is **no baud rate in Wi-Fi mode**: UDP is a network socket, so nothing is clamped to
+There is **no baud rate in Wi-Fi mode**: TCP is a network socket, so nothing is clamped to
 1,000,000 and frames are limited only by the network. The interface shows this next to the
-USB / Wi-Fi switch (`Wi-Fi / UDP · no baud rate`), and the serial rate is only ever
-applied to `SerialTransport`.
+USB / Wi-Fi switch (`Wi-Fi / Telnet (TCP 23) · no baud rate`), and the serial rate is only
+ever applied to `SerialTransport`.
 
 ## Wi-Fi access point discovery (fallback)
 
 Some controllers create their own access point instead of joining the router. The
 *Wi-Fi networks in range* list shows **every** SSID Windows can see, with the names built
 from `SyncBox` sorted to the top, so the names are never hidden. *Scan* refreshes the
-list without connecting, and switching the interface to *WI-FI / UDP* searches for the
+list without connecting, and switching the interface to *WI-FI / TELNET* searches for the
 controller (and connects, when *Connect automatically* is on) at startup.
 
 Joining is only a fallback: on connect SyncBox looks for the controller on the router
@@ -171,7 +176,7 @@ Frame size is `5 + 3 * count + 1` bytes; the running total is shown in the LEDS 
 
 An optional ACK mode is available. When enabled the app waits up to 12 ms (60 ms over
 Wi-Fi, where round trips are longer) after each pixel frame and disables itself after eight
-consecutive misses. Over UDP the same letter/frame replies are read from the streaming
+consecutive misses. Over Telnet the same letter/frame replies are read from the streaming
 socket in the background, so ACK mode is **not** switched off when Wi-Fi is selected.
 
 The controller can answer in either of two ways:
@@ -221,7 +226,7 @@ instant **Frost Light / Midnight Dark** theme switch (`IsDarkTheme` in `settings
   (`Brightness`, `Speed`, `Color Mode`, `Apply`, `Reset`), a 28-bar glowing neon
   `Preview` monitor with floor reflections, and `Quick Actions` (`Test LEDs`,
   `Calibrate`, `Settings`).
-* **Device** — USB serial / Wi-Fi UDP transport selection, controller discovery
+* **Device** — USB serial / Wi-Fi Telnet (TCP 23) transport selection, controller discovery
   (automatic find + connect in Wi-Fi mode, no baud rate involved), connection & streaming
   controls, perimeter LED counts, and live LED ring preview.
 * **Equalizer** — Real-time 10-band spectrum analyzer, graphic equalizer presets and dB

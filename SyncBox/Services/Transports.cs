@@ -5,7 +5,9 @@ using System.IO.Ports;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace SyncBox.Services
 {
@@ -209,24 +211,22 @@ namespace SyncBox.Services
         }
     }
 
-    public sealed class UdpTransport : ISyncTransport
+    public sealed class TcpTransport : ISyncTransport
     {
-        private const int MaxReportedFailures = 5;
-        private const int IdleReceiveTimeoutMs = 100;
+        private const int ConnectTimeoutMs = 4000;
+        private const int IdleReadTimeoutMs = 100;
 
         private readonly string _address;
         private readonly int _port;
         private readonly LedFrameReader _reader = new();
-        private UdpClient? _client;
-        private IPEndPoint? _endpoint;
-        private IPEndPoint _remote = new(IPAddress.Any, 0);
+        private TcpClient? _client;
+        private NetworkStream? _stream;
         private Thread? _receiver;
         private volatile bool _running;
-        private int _failureCount;
         private long _receivedReplies;
         private bool _disposed;
 
-        public UdpTransport(string address, int port)
+        public TcpTransport(string address, int port)
         {
             _address = address?.Trim() ?? string.Empty;
             _port = port;
@@ -238,9 +238,9 @@ namespace SyncBox.Services
         /// <summary>Raised when the controller answers with the plain letter O instead of a frame.</summary>
         public event Action? TextAckReceived;
 
-        public string Name => $"UDP {_address}:{_port}";
+        public string Name => $"Telnet {_address}:{_port}";
 
-        public bool IsOpen => _client is not null && _endpoint is not null;
+        public bool IsOpen => _client is { Connected: true } && _stream is not null;
 
         public string? LastError { get; private set; }
 
@@ -248,13 +248,13 @@ namespace SyncBox.Services
 
         public long FailedFrames { get; private set; }
 
-        /// <summary>Datagrams the controller sent back on this socket.</summary>
+        /// <summary>Bytes the controller sent back on the Telnet stream.</summary>
         public long ReceivedReplies => Interlocked.Read(ref _receivedReplies);
 
-        /// <summary>Banner the controller sent for the handshake on this socket, when it answered.</summary>
+        /// <summary>Banner the controller sent for the status question, when it answered.</summary>
         public string? ControllerVersion { get; private set; }
 
-        /// <summary>True when the controller answered the handshake on this socket.</summary>
+        /// <summary>True when the controller answered the status question on this socket.</summary>
         public bool HandshakeAnswered { get; private set; }
 
         public void Open()
@@ -274,76 +274,83 @@ namespace SyncBox.Services
 
             if (!LedLimits.IsValidPort(_port))
             {
-                LastError = $"{_port} is not a valid UDP port.";
+                LastError = $"{_port} is not a valid Telnet port.";
                 throw new ArgumentOutOfRangeException(nameof(_port));
             }
 
             try
             {
-                _client = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
-                _client.EnableBroadcast = true;
-                _client.Client.SetSocketOption(SocketOptionLevel.Socket,
-                    SocketOptionName.SendTimeout, 200);
-                _client.Client.ReceiveTimeout = IdleReceiveTimeoutMs;
-                _endpoint = new IPEndPoint(address, _port);
-                _remote = new IPEndPoint(IPAddress.Any, 0);
+                var client = new TcpClient(AddressFamily.InterNetwork) { NoDelay = true };
+                Task connect = client.ConnectAsync(address, _port);
+                if (!connect.Wait(ConnectTimeoutMs))
+                {
+                    client.Dispose();
+                    LastError = $"No Telnet service answered on {_address}:{_port} within {ConnectTimeoutMs / 1000} s.";
+                    throw new InvalidOperationException(LastError);
+                }
+
+                NetworkStream stream = client.GetStream();
+                stream.ReadTimeout = IdleReadTimeoutMs;
+                stream.WriteTimeout = 500;
+
+                _client = client;
+                _stream = stream;
                 LastError = null;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (
+                ex is SocketException or AggregateException or IOException or ObjectDisposedException)
             {
                 Close();
-                LastError = "Could not open the UDP socket: " + ex.Message;
+                LastError = $"Could not open {_address}:{_port}: {ex.Message}";
                 throw new InvalidOperationException(LastError, ex);
             }
         }
 
         public void Send(ReadOnlySpan<byte> data)
         {
-            if (!IsOpen || _client is null || _endpoint is null)
+            NetworkStream? stream = _stream;
+            if (stream is null)
             {
                 return;
             }
 
             try
             {
-                _client.Client.SendTo(data, SocketFlags.None, _endpoint);
+                stream.Write(data);
                 SentFrames++;
                 LastError = null;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException or SocketException)
             {
                 FailedFrames++;
-                if (_failureCount++ < MaxReportedFailures)
-                {
-                    LastError = $"UDP send failed: {ex.Message}";
-                }
+                LastError = $"Telnet send failed: {ex.Message}";
             }
         }
 
         /// <summary>
-        /// Asks the firmware for its banner on the streaming socket itself, exactly like
-        /// the serial handshake. Some controller builds ignore pixel frames until they
-        /// have seen <c>AF 05 D1</c> from the sender, so this runs before streaming.
+        /// Sends the <c>AF 05 D1</c> status question on the streaming socket and reads the
+        /// answer, exactly like the serial handshake. A Telnet server that is not the
+        /// controller either refuses the socket or answers with something else.
         /// </summary>
-        public UdpProbeResult Handshake(TimeSpan timeout)
+        public HandshakeProbe Handshake(TimeSpan timeout)
         {
-            if (!IsOpen || _client is null || _endpoint is null)
+            NetworkStream? stream = _stream;
+            if (stream is null)
             {
-                return UdpProbeResult.Silent;
+                return HandshakeProbe.Silent;
             }
 
             if (timeout <= TimeSpan.Zero)
             {
-                timeout = UdpDiscovery.DefaultProbeTimeout;
+                timeout = TcpDiscovery.DefaultProbeTimeout;
             }
 
             try
             {
-                _client.Client.ReceiveTimeout = (int)Math.Clamp(timeout.TotalMilliseconds, 50, 5000);
-                byte[] preamble = DeviceDiscovery.Preamble.ToArray();
-                _client.Send(preamble, preamble.Length, _endpoint);
+                stream.ReadTimeout = (int)Math.Clamp(timeout.TotalMilliseconds, 100, 5000);
+                stream.Write(DeviceDiscovery.Preamble.Span);
 
-                UdpProbeResult reply = ReadReply();
+                HandshakeProbe reply = TcpDiscovery.ParseReply(ReadText(stream, timeout));
                 if (reply.Answered)
                 {
                     HandshakeAnswered = true;
@@ -355,61 +362,34 @@ namespace SyncBox.Services
 
                 return reply;
             }
-            catch (Exception ex) when (ex is SocketException or ObjectDisposedException or InvalidOperationException)
+            catch (Exception ex) when (
+                ex is IOException or SocketException or ObjectDisposedException or InvalidOperationException)
             {
-                return UdpProbeResult.Silent;
+                return HandshakeProbe.Silent;
             }
             finally
             {
-                RestoreIdleTimeout();
+                try
+                {
+                    stream.ReadTimeout = IdleReadTimeoutMs;
+                }
+                catch (ObjectDisposedException)
+                {
+                }
             }
         }
 
         /// <summary>
-        /// Sends one black pixel frame and waits for the controller to acknowledge it.
-        /// This is the only proof that the LED path itself works over UDP.
+        /// Sends one dim-white frame, so connecting visibly lights the strip for a moment.
+        /// A build that also acknowledges frames will report it through
+        /// <see cref="TextAckReceived"/> like any other frame.
         /// </summary>
-        public UdpProbeResult VerifyPixels(int ledCount, TimeSpan timeout)
+        public void SendTestFrame(int ledCount)
         {
-            if (!IsOpen || _client is null || _endpoint is null)
-            {
-                return UdpProbeResult.Silent;
-            }
-
             ledCount = LedLimits.Clamp(ledCount);
-            if (timeout <= TimeSpan.Zero)
-            {
-                timeout = UdpDiscovery.DefaultProbeTimeout;
-            }
-
-            try
-            {
-                _client.Client.ReceiveTimeout = (int)Math.Clamp(timeout.TotalMilliseconds, 50, 5000);
-                byte[] frame = new byte[LedProtocol.FrameSize(ledCount)];
-
-                // A dim white frame, not black: connecting visibly lights the strip for a
-                // moment, so a dropped frame is obvious instead of looking like "off".
-                byte[] pixels = new byte[ledCount * 3];
-                pixels.AsSpan().Fill(48);
-                LedProtocol.WriteFrame(frame, LedFrameKind.Pixels, ledCount, pixels);
-                _client.Client.SendTo(frame, SocketFlags.None, _endpoint);
-
-                UdpProbeResult reply = ReadReply();
-                if (reply.Answered && ControllerVersion is null)
-                {
-                    ControllerVersion = reply.FirmwareVersion;
-                }
-
-                return reply;
-            }
-            catch (Exception ex) when (ex is SocketException or ObjectDisposedException or InvalidOperationException)
-            {
-                return UdpProbeResult.Silent;
-            }
-            finally
-            {
-                RestoreIdleTimeout();
-            }
+            byte[] pixels = new byte[ledCount * 3];
+            pixels.AsSpan().Fill(48);
+            Send(LedProtocol.CreateFrame(LedFrameKind.Pixels, ledCount, pixels));
         }
 
         /// <summary>Starts collecting ACK letters and ACK frames in the background.</summary>
@@ -424,40 +404,9 @@ namespace SyncBox.Services
             _receiver = new Thread(ReceiveLoop)
             {
                 IsBackground = true,
-                Name = "SyncBox UDP receiver"
+                Name = "SyncBox Telnet receiver"
             };
             _receiver.Start();
-        }
-
-        private UdpProbeResult ReadReply()
-        {
-            if (_client is null)
-            {
-                return UdpProbeResult.Silent;
-            }
-
-            byte[] data = _client.Receive(ref _remote);
-            if (data.Length == 0)
-            {
-                return UdpProbeResult.Silent;
-            }
-
-            Interlocked.Increment(ref _receivedReplies);
-            return UdpDiscovery.ParseDatagram(data, data.Length);
-        }
-
-        private void RestoreIdleTimeout()
-        {
-            try
-            {
-                if (_client is not null)
-                {
-                    _client.Client.ReceiveTimeout = IdleReceiveTimeoutMs;
-                }
-            }
-            catch (ObjectDisposedException)
-            {
-            }
         }
 
         private void ReceiveLoop()
@@ -465,25 +414,22 @@ namespace SyncBox.Services
             var buffer = new byte[2048];
             while (_running)
             {
+                NetworkStream? stream = _stream;
+                if (stream is null)
+                {
+                    return;
+                }
+
                 try
                 {
-                    UdpClient? client = _client;
-                    if (client is null)
+                    int read = stream.Read(buffer, 0, buffer.Length);
+                    if (read <= 0)
                     {
+                        // The controller closed the Telnet session.
                         return;
                     }
 
-                    // ReceiveFrom needs an EndPoint reference; the UdpClient.Receive
-                    // overload used by the handshake needs an IPEndPoint one, so the two
-                    // paths keep their own endpoint objects.
-                    EndPoint remote = new IPEndPoint(IPAddress.Any, 0);
-                    int read = client.Client.ReceiveFrom(buffer, ref remote);
-                    if (read <= 0)
-                    {
-                        continue;
-                    }
-
-                    Interlocked.Increment(ref _receivedReplies);
+                    Interlocked.Add(ref _receivedReplies, read);
                     ReadOnlySpan<byte> chunk = buffer.AsSpan(0, read);
                     int textAcks = LedProtocol.CountTextAcks(chunk);
                     _reader.Append(chunk);
@@ -493,23 +439,46 @@ namespace SyncBox.Services
                         TextAckReceived?.Invoke();
                     }
                 }
-                catch (SocketException ex) when (ex.SocketErrorCode is SocketError.TimedOut or SocketError.WouldBlock)
+                catch (IOException)
                 {
-                    // Idle socket: nothing arrived in the last 100 ms.
+                    // Read timeout: the controller simply had nothing to say.
                 }
-                catch (SocketException ex) when (ex.SocketErrorCode == SocketError.ConnectionReset)
-                {
-                    // ICMP port unreachable from an earlier datagram; keep listening.
-                }
-                catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException or ArgumentException)
-                {
-                    return;
-                }
-                catch (SocketException)
+                catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException or SocketException)
                 {
                     return;
                 }
             }
+        }
+
+        private static string ReadText(NetworkStream stream, TimeSpan timeout)
+        {
+            var text = new StringBuilder();
+            var buffer = new byte[256];
+            DateTime deadline = DateTime.UtcNow + timeout;
+
+            while (DateTime.UtcNow < deadline && text.Length < 512)
+            {
+                try
+                {
+                    int read = stream.Read(buffer, 0, buffer.Length);
+                    if (read <= 0)
+                    {
+                        break;
+                    }
+
+                    text.Append(Encoding.ASCII.GetString(buffer, 0, read));
+                    if (text.ToString().Contains('\n'))
+                    {
+                        break;
+                    }
+                }
+                catch (IOException)
+                {
+                    break;
+                }
+            }
+
+            return text.ToString();
         }
 
         public void Close()
@@ -520,10 +489,26 @@ namespace SyncBox.Services
             Thread? receiver = _receiver;
             _receiver = null;
 
-            UdpClient? client = _client;
+            NetworkStream? stream = _stream;
+            TcpClient? client = _client;
+            _stream = null;
             _client = null;
-            _endpoint = null;
-            client?.Dispose();
+
+            try
+            {
+                stream?.Dispose();
+            }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+            {
+            }
+
+            try
+            {
+                client?.Dispose();
+            }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+            {
+            }
 
             if (receiver is not null && receiver != Thread.CurrentThread)
             {
