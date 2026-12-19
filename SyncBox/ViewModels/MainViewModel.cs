@@ -276,7 +276,7 @@ namespace SyncBox.ViewModels
             EqualizerBands = new ObservableCollection<EqualizerBandViewModel>();
             VisualizerPreviewBars = new ObservableCollection<VisualizerBarItem>();
 
-            for (int i = 0; i < PreviewBarCount; i++)
+            for (int i = 0; i < VisualizerBarCount; i++)
             {
                 VisualizerPreviewBars.Add(new VisualizerBarItem(i));
             }
@@ -362,6 +362,9 @@ namespace SyncBox.ViewModels
         public ObservableCollection<LedPreviewItem> LedPreviewItems { get; }
 
         public const int PreviewBarCount = 28;
+
+        /// <summary>Bars drawn by the Home visualizer strip.</summary>
+        public const int VisualizerBarCount = 28;
 
         public ObservableCollection<EqualizerBandViewModel> EqualizerBands { get; }
 

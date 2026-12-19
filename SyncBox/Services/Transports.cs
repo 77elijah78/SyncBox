@@ -219,7 +219,7 @@ namespace SyncBox.Services
         private readonly LedFrameReader _reader = new();
         private UdpClient? _client;
         private IPEndPoint? _endpoint;
-        private IPEndPoint? _remote;
+        private IPEndPoint _remote = new(IPAddress.Any, 0);
         private Thread? _receiver;
         private volatile bool _running;
         private int _failureCount;
@@ -431,7 +431,7 @@ namespace SyncBox.Services
 
         private UdpProbeResult ReadReply()
         {
-            if (_client is null || _remote is null)
+            if (_client is null)
             {
                 return UdpProbeResult.Silent;
             }
@@ -468,12 +468,16 @@ namespace SyncBox.Services
                 try
                 {
                     UdpClient? client = _client;
-                    if (client is null || _remote is null)
+                    if (client is null)
                     {
                         return;
                     }
 
-                    int read = client.Client.ReceiveFrom(buffer, ref _remote);
+                    // ReceiveFrom needs an EndPoint reference; the UdpClient.Receive
+                    // overload used by the handshake needs an IPEndPoint one, so the two
+                    // paths keep their own endpoint objects.
+                    EndPoint remote = new IPEndPoint(IPAddress.Any, 0);
+                    int read = client.Client.ReceiveFrom(buffer, ref remote);
                     if (read <= 0)
                     {
                         continue;
@@ -519,7 +523,6 @@ namespace SyncBox.Services
             UdpClient? client = _client;
             _client = null;
             _endpoint = null;
-            _remote = null;
             client?.Dispose();
 
             if (receiver is not null && receiver != Thread.CurrentThread)
