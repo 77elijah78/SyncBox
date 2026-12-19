@@ -2,11 +2,15 @@ using System;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using SyncBox.Localization;
 
 namespace SyncBox.Services
 {
     public sealed class AppSettings
     {
+        /// <summary>Interface language: "fa" (the default) or "en".</summary>
+        public string Language { get; set; } = Localization.Persian;
+
         public bool UseGpu { get; set; } = true;
 
         public bool UseWifi { get; set; }
@@ -76,6 +80,7 @@ namespace SyncBox.Services
 
         public AppSettings Sanitized()
         {
+            Language = Localization.Normalize(Language);
             HorizontalLedCount = LedLimits.Clamp(HorizontalLedCount);
             VerticalLedCount = LedLimits.Clamp(VerticalLedCount);
             BaudRate = LedLimits.FixedBaudRate;

@@ -2,7 +2,9 @@
 
 Windows desktop app that captures the screen, an application window, or live system audio
 and streams synchronized colours to an addressable LED strip over USB serial or the
-firmware's Wi-Fi **Telnet** link on TCP port 23.
+firmware's Wi-Fi **Telnet** link on TCP port 23. The interface is written for Persian
+speakers first: **Persian is the default language** and the layout opens right to left,
+with English one switch away.
 
 ## Build and run
 
@@ -27,6 +29,31 @@ sent clockwise starting at the top-left corner:
 | `H .. H+V` | right | top to bottom |
 | `H+V .. 2H+V` | bottom | right to left |
 | `2H+V .. 2H+2V` | left | bottom to top |
+
+## Language (Persian by default)
+
+The window is built once, when it loads, so every visible string is resolved at that
+moment:
+
+* `Localization` holds the current language (`fa` or `en`), `UiStrings` maps each XAML id to
+  both languages and `Phrases` translates the sentences the view model produces at run
+  time (status line, scan hints, audio status).
+* XAML asks for its text with the `{loc:Loc Lxxx}` markup extension, so the same window
+  markup serves both languages instead of two XAML files.
+* `settings.json` stores the choice as `"language": "fa"` / `"en"`; a missing, empty or
+  unknown value falls back to Persian. Switch it in **Settings → LANGUAGE** and the window
+  comes back in that language on the next start.
+* Persian also flips `FlowDirection` to `RightToLeft`, so the sidebar moves to the right
+  and every card mirrors with it.
+
+## LED installation (About tab)
+
+The **About** tab carries a five-step *LED INSTALLATION* card that covers the wiring the
+firmware cannot check for you: a separate 5 V / 12 V supply and a **common ground**, a
+3.3 V to 5 V level shifter with a 330-470 ohm resistor on `DIN` and a 1000 uF capacitor,
+the direction of the strip's arrows (`DIN` at the first pixel, `DOUT` of the last one
+unused, power injected every 5 m or 300 LEDs), matching `2 x (H + V)` in Device, and
+proving the result with **Test LEDs**.
 
 ## Device discovery (USB serial)
 

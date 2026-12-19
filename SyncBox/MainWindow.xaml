@@ -1,6 +1,7 @@
 <Window x:Class="SyncBox.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:SyncBox.Localization"
         xmlns:local="clr-namespace:SyncBox"
         Title="Sync Box" Height="790" Width="1160" MinHeight="640" MinWidth="920"
         Background="#161832"
@@ -57,7 +58,7 @@
                         <Border Width="18" Height="14" CornerRadius="3" Margin="0,0,9,0"
                                 BorderBrush="{StaticResource SyncRainbowBezelGradient}"
                                 BorderThickness="2" Background="#0D1025" VerticalAlignment="Center" />
-                        <TextBlock Text="Sync Box" FontSize="12.5" FontWeight="SemiBold"
+                        <TextBlock Text="{loc:Loc L001}" FontSize="12.5" FontWeight="SemiBold"
                                    Foreground="#F2F4FC" VerticalAlignment="Center" />
                     </StackPanel>
 
@@ -84,24 +85,24 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="{Binding StatusText, Mode=OneWay}" FontSize="11"
                                        FontWeight="SemiBold" Foreground="#C8CEE8" VerticalAlignment="Center" />
-                            <TextBlock Text=" · " FontSize="11" Foreground="#6D74A0" VerticalAlignment="Center" />
+                            <TextBlock Text="{loc:Loc L002}" FontSize="11" Foreground="#6D74A0" VerticalAlignment="Center" />
                             <TextBlock Text="{Binding Fps, Mode=OneWay}" FontSize="11" FontWeight="Bold"
                                        Foreground="#4ADE80" VerticalAlignment="Center" />
-                            <TextBlock Text=" FPS" FontSize="10" Foreground="#949AC0" VerticalAlignment="Center" />
+                            <TextBlock Text="{loc:Loc L003}" FontSize="10" Foreground="#949AC0" VerticalAlignment="Center" />
                         </StackPanel>
                     </Border>
 
                     <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center"
                                 Margin="0,0,4,0" WindowChrome.IsHitTestVisibleInChrome="True">
-                        <Button Style="{StaticResource ChromeButton}" Click="OnMinimizeClick" ToolTip="Minimize">
+                        <Button Style="{StaticResource ChromeButton}" Click="OnMinimizeClick" ToolTip="{loc:Loc L004}">
                             <Border Width="11" Height="1.6" Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                         </Button>
-                        <Button Style="{StaticResource ChromeButton}" Click="OnMaximizeRestoreClick" ToolTip="Maximize">
+                        <Button Style="{StaticResource ChromeButton}" Click="OnMaximizeRestoreClick" ToolTip="{loc:Loc L005}">
                             <Border Width="10" Height="10" CornerRadius="1.5"
                                     BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                     BorderThickness="1.5" />
                         </Button>
-                        <Button Style="{StaticResource ChromeCloseButton}" Click="OnCloseClick" ToolTip="Close">
+                        <Button Style="{StaticResource ChromeCloseButton}" Click="OnCloseClick" ToolTip="{loc:Loc L006}">
                             <Path Data="M 0,0 L 10,10 M 10,0 L 0,10" Width="10" Height="10"
                                   Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                   StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
@@ -116,7 +117,7 @@
                         Style="{StaticResource SyncTabControl}">
 
                 <!-- ==================== TAB 0: HOME ==================== -->
-                <TabItem Header="Home" Tag="{StaticResource IconHome}" Style="{StaticResource SyncTabItem}">
+                <TabItem Header="{loc:Loc L007}" Tag="{StaticResource IconHome}" Style="{StaticResource SyncTabItem}">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,6,0">
                         <StackPanel>
 
@@ -141,13 +142,13 @@
 
                                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left"
                                                 Margin="30,20,0,20" MaxWidth="420">
-                                        <TextBlock Text="Turn Your Screen"
+                                        <TextBlock Text="{loc:Loc L008}"
                                                    FontSize="27" FontWeight="Bold" Foreground="White" />
                                         <TextBlock FontSize="27" FontWeight="Bold" Margin="0,1,0,0">
-                                            <Run Text="Into Amazing " Foreground="White" />
-                                            <Run Text="LED Effects" Foreground="{StaticResource SyncHeroHeadlineGradient}" />
+                                            <Run Text="{loc:Loc L009}" Foreground="White" />
+                                            <Run Text="{loc:Loc L010}" Foreground="{StaticResource SyncHeroHeadlineGradient}" />
                                         </TextBlock>
-                                        <TextBlock Text="Sync colors and music from your PC&#x0a;to your LED strips in real-time."
+                                        <TextBlock Text="{loc:Loc L011}"
                                                    FontSize="13.5" LineHeight="20" LineStackingStrategy="BlockLineHeight"
                                                    Foreground="#C2C8E6" Margin="0,10,0,18" />
                                         <Button Style="{StaticResource HeroPillButton}"
@@ -191,7 +192,7 @@
                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <TextBlock Text="Connection Status" FontSize="11.5"
+                                            <TextBlock Text="{loc:Loc L012}" FontSize="11.5"
                                                        Foreground="{DynamicResource SyncMutedBrush}" />
                                             <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
                                                 <TextBlock Text="{Binding ConnectionStatusShort, Mode=OneWay}"
@@ -213,7 +214,7 @@
                                 <!-- Card 2: Connection Type -->
                                 <Button Grid.Column="1" Style="{StaticResource KpiCardButton}" Margin="6,0,6,0"
                                         Command="{Binding SwitchConnectionTypeCommand}"
-                                        ToolTip="Click to toggle between USB Serial and the Wi-Fi Telnet link.">
+                                        ToolTip="{loc:Loc L013}">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
@@ -227,7 +228,7 @@
                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <TextBlock Text="Connection Type" FontSize="11.5"
+                                            <TextBlock Text="{loc:Loc L014}" FontSize="11.5"
                                                        Foreground="{DynamicResource SyncMutedBrush}" />
                                             <TextBlock Text="{Binding ConnectionTypeShort, Mode=OneWay}"
                                                        FontSize="14.5" FontWeight="Bold" Foreground="#2563EB"
@@ -239,7 +240,7 @@
                                 <!-- Card 3: Device IP / Port -->
                                 <Button Grid.Column="2" Style="{StaticResource KpiCardButton}" Margin="6,0,6,0"
                                         Command="{Binding OpenDeviceTabCommand}"
-                                        ToolTip="Open Device settings to configure or scan for your controller.">
+                                        ToolTip="{loc:Loc L015}">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
@@ -266,7 +267,7 @@
                                 <!-- Card 4: LED Mode -->
                                 <Button Grid.Column="3" Style="{StaticResource KpiCardButton}" Margin="6,0,0,0"
                                         Command="{Binding CycleLedModeCommand}"
-                                        ToolTip="Click to switch LED mode between Screen Capture and Music Equalizer.">
+                                        ToolTip="{loc:Loc L016}">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
@@ -281,7 +282,7 @@
                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <TextBlock Text="LED Mode" FontSize="11.5"
+                                            <TextBlock Text="{loc:Loc L017}" FontSize="11.5"
                                                        Foreground="{DynamicResource SyncMutedBrush}" />
                                             <TextBlock Text="{Binding LedModeShort, Mode=OneWay}"
                                                        FontSize="14" FontWeight="Bold"
@@ -316,14 +317,14 @@
                                                       Stroke="{StaticResource SyncAccentBrush}" StrokeThickness="2.2"
                                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                                       VerticalAlignment="Center" Margin="0,0,10,0" />
-                                                <TextBlock Text="Sync Controls" FontSize="16" FontWeight="Bold"
+                                                <TextBlock Text="{loc:Loc L018}" FontSize="16" FontWeight="Bold"
                                                            Foreground="{DynamicResource SyncTextBrush}"
                                                            VerticalAlignment="Center" />
                                             </StackPanel>
                                             <ToggleButton Grid.Column="1" Style="{StaticResource PillToggleSwitch}"
                                                           IsChecked="{Binding IsSyncActive, Mode=OneWay}"
                                                           Command="{Binding ToggleSyncHeroCommand}"
-                                                          ToolTip="Toggle real-time LED synchronization or live audio preview." />
+                                                          ToolTip="{loc:Loc L019}" />
                                         </Grid>
 
                                         <!-- Brightness Row -->
@@ -338,7 +339,7 @@
                                                       Stroke="{DynamicResource SyncTextBrush}" StrokeThickness="1.8"
                                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                                       VerticalAlignment="Center" Margin="0,0,10,0" />
-                                                <TextBlock Text="Brightness" FontSize="13.5" FontWeight="Medium"
+                                                <TextBlock Text="{loc:Loc L020}" FontSize="13.5" FontWeight="Medium"
                                                            Foreground="{DynamicResource SyncTextBrush}" VerticalAlignment="Center" />
                                             </StackPanel>
                                             <Slider Grid.Column="1" Minimum="0" Maximum="1" TickFrequency="0.01"
@@ -366,7 +367,7 @@
                                                       Stroke="{DynamicResource SyncTextBrush}" StrokeThickness="1.8"
                                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                                                       VerticalAlignment="Center" Margin="0,0,11,0" />
-                                                <TextBlock Text="Speed" FontSize="13.5" FontWeight="Medium"
+                                                <TextBlock Text="{loc:Loc L021}" FontSize="13.5" FontWeight="Medium"
                                                            Foreground="{DynamicResource SyncTextBrush}" VerticalAlignment="Center" />
                                             </StackPanel>
                                             <Slider Grid.Column="1" Minimum="5" Maximum="100" TickFrequency="5"
@@ -393,7 +394,7 @@
                                                       Stroke="{DynamicResource SyncTextBrush}" StrokeThickness="1.8"
                                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                                       VerticalAlignment="Center" Margin="0,0,10,0" />
-                                                <TextBlock Text="Color Mode" FontSize="13.5" FontWeight="Medium"
+                                                <TextBlock Text="{loc:Loc L022}" FontSize="13.5" FontWeight="Medium"
                                                            Foreground="{DynamicResource SyncTextBrush}" VerticalAlignment="Center" />
                                             </StackPanel>
                                             <ComboBox Grid.Column="1" Margin="6,0,0,0"
@@ -422,7 +423,7 @@
                                                           Stroke="White" StrokeThickness="2.2"
                                                           StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                                           VerticalAlignment="Center" />
-                                                    <TextBlock Text="Apply" FontSize="14" FontWeight="SemiBold"
+                                                    <TextBlock Text="{loc:Loc L023}" FontSize="14" FontWeight="SemiBold"
                                                                Foreground="White" Margin="8,0,0,0" VerticalAlignment="Center" />
                                                 </StackPanel>
                                             </Button>
@@ -433,7 +434,7 @@
                                                           Stroke="{DynamicResource SyncTextBrush}" StrokeThickness="2"
                                                           StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                                           VerticalAlignment="Center" />
-                                                    <TextBlock Text="Reset" FontSize="14" FontWeight="SemiBold"
+                                                    <TextBlock Text="{loc:Loc L024}" FontSize="14" FontWeight="SemiBold"
                                                                Foreground="{DynamicResource SyncTextBrush}"
                                                                Margin="8,0,0,0" VerticalAlignment="Center" />
                                                 </StackPanel>
@@ -458,7 +459,7 @@
                                                           Stroke="{DynamicResource SyncTextBrush}" StrokeThickness="1.9"
                                                           StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                                           VerticalAlignment="Center" Margin="0,0,9,0" />
-                                                    <TextBlock Text="Preview" FontSize="16" FontWeight="Bold"
+                                                    <TextBlock Text="{loc:Loc L025}" FontSize="16" FontWeight="Bold"
                                                                Foreground="{DynamicResource SyncTextBrush}" VerticalAlignment="Center" />
                                                 </StackPanel>
                                                 <TextBlock Grid.Column="1" Text="{Binding LedModeShort, Mode=OneWay}"
@@ -514,18 +515,18 @@
                                                 <Path Data="{StaticResource IconBolt}" Width="15" Height="15" Stretch="Uniform"
                                                       Fill="#F59E0B" Stroke="#F59E0B" StrokeThickness="1.2"
                                                       VerticalAlignment="Center" Margin="0,0,8,0" />
-                                                <TextBlock Text="Quick Actions" FontSize="15" FontWeight="Bold"
+                                                <TextBlock Text="{loc:Loc L026}" FontSize="15" FontWeight="Bold"
                                                            Foreground="{DynamicResource SyncTextBrush}" VerticalAlignment="Center" />
                                             </StackPanel>
 
                                             <UniformGrid Columns="3">
                                                 <Button Height="42" Margin="0,0,5,0" Padding="8,6"
                                                         Command="{Binding TestLedsCommand}"
-                                                        ToolTip="Flash the strip white and clear it again - proves the LED path works over USB or Wi-Fi.">
+                                                        ToolTip="{loc:Loc L027}">
                                                     <StackPanel Orientation="Horizontal">
-                                                        <TextBlock Text="&#x25B7;" FontSize="12.5" VerticalAlignment="Center"
+                                                        <TextBlock Text="{loc:Loc L028}" FontSize="12.5" VerticalAlignment="Center"
                                                                    Foreground="{DynamicResource SyncTextBrush}" />
-                                                        <TextBlock Text="Test LEDs" FontSize="12.5" FontWeight="SemiBold"
+                                                        <TextBlock Text="{loc:Loc L029}" FontSize="12.5" FontWeight="SemiBold"
                                                                    Margin="6,0,0,0" VerticalAlignment="Center"
                                                                    Foreground="{DynamicResource SyncTextBrush}" />
                                                     </StackPanel>
@@ -533,12 +534,12 @@
 
                                                 <Button Height="42" Margin="5,0,5,0" Padding="8,6"
                                                         Command="{Binding OpenEqualizerTabCommand}"
-                                                        ToolTip="Open the 10-band Music Equalizer and LED calibration controls.">
+                                                        ToolTip="{loc:Loc L030}">
                                                     <StackPanel Orientation="Horizontal">
                                                         <Path Data="{StaticResource IconTarget}" Width="14" Height="14" Stretch="Uniform"
                                                               Stroke="{DynamicResource SyncTextBrush}" StrokeThickness="1.8"
                                                               VerticalAlignment="Center" />
-                                                        <TextBlock Text="Calibrate" FontSize="12.5" FontWeight="SemiBold"
+                                                        <TextBlock Text="{loc:Loc L031}" FontSize="12.5" FontWeight="SemiBold"
                                                                    Margin="6,0,0,0" VerticalAlignment="Center"
                                                                    Foreground="{DynamicResource SyncTextBrush}" />
                                                     </StackPanel>
@@ -546,12 +547,12 @@
 
                                                 <Button Height="42" Margin="5,0,0,0" Padding="8,6"
                                                         Command="{Binding OpenSettingsTabCommand}"
-                                                        ToolTip="Open capture engine, target window and advanced colour settings.">
+                                                        ToolTip="{loc:Loc L032}">
                                                     <StackPanel Orientation="Horizontal">
                                                         <Path Data="{StaticResource IconSettings}" Width="14" Height="14" Stretch="Uniform"
                                                               Stroke="{DynamicResource SyncTextBrush}" StrokeThickness="1.8"
                                                               VerticalAlignment="Center" />
-                                                        <TextBlock Text="Settings" FontSize="12.5" FontWeight="SemiBold"
+                                                        <TextBlock Text="{loc:Loc L033}" FontSize="12.5" FontWeight="SemiBold"
                                                                    Margin="6,0,0,0" VerticalAlignment="Center"
                                                                    Foreground="{DynamicResource SyncTextBrush}" />
                                                     </StackPanel>
@@ -567,7 +568,7 @@
                 </TabItem>
 
                 <!-- ==================== TAB 1: DEVICE ==================== -->
-                <TabItem Header="Device" Tag="{StaticResource IconDevice}" Style="{StaticResource SyncTabItem}">
+                <TabItem Header="{loc:Loc L034}" Tag="{StaticResource IconDevice}" Style="{StaticResource SyncTabItem}">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,6,0">
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -579,12 +580,12 @@
                             <StackPanel Grid.Column="0" Margin="0,0,7,0">
                                 <Border Style="{StaticResource Card}">
                                     <StackPanel>
-                                        <ContentControl Style="{StaticResource SectionHeader}" Content="CONTROLLER INTERFACE" />
+                                        <ContentControl Style="{StaticResource SectionHeader}" Content="{loc:Loc L035}" />
                                         <UniformGrid Columns="2" Height="40" Margin="0,0,0,8">
-                                            <RadioButton Content="USB SERIAL" Margin="0,0,4,0"
+                                            <RadioButton Content="{loc:Loc L036}" Margin="0,0,4,0"
                                                          Style="{StaticResource SegmentedToggle}"
                                                          IsChecked="{Binding UseWifi, Converter={StaticResource InverseBool}}" />
-                                            <RadioButton Content="WI-FI / TELNET" Margin="4,0,0,0"
+                                            <RadioButton Content="{loc:Loc L037}" Margin="4,0,0,0"
                                                          Style="{StaticResource SegmentedToggle}"
                                                          IsChecked="{Binding UseWifi}" />
                                         </UniformGrid>
@@ -606,15 +607,15 @@
                                                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                                                Foreground="{DynamicResource SyncMutedBrush}" />
                                                 </StackPanel>
-                                                <Button x:Name="DetectDeviceButton" Grid.Column="1" Content="Detect"
+                                                <Button x:Name="DetectDeviceButton" Grid.Column="1" Content="{loc:Loc L038}"
                                                         Height="36" MinHeight="36" MinWidth="96"
                                                         Command="{Binding DetectDeviceCommand}"
-                                                        ToolTip="Search the USB ports for the controller." />
+                                                        ToolTip="{loc:Loc L039}" />
                                             </Grid>
                                         </StackPanel>
 
                                         <StackPanel Visibility="{Binding UseWifi, Converter={StaticResource BoolToVisibility}}">
-                                            <TextBlock Text="DEVICES ON YOUR NETWORK" Style="{StaticResource FieldLabel}" />
+                                            <TextBlock Text="{loc:Loc L040}" Style="{StaticResource FieldLabel}" />
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" />
@@ -624,24 +625,24 @@
                                                     <ComboBox ItemsSource="{Binding LanDevices}"
                                                               SelectedItem="{Binding SelectedLanDevice}"
                                                               DisplayMemberPath="DisplayName"
-                                                              ToolTip="Devices that answered on the router your PC is connected to." />
-                                                    <TextBlock Text="No devices found yet" Margin="12,0,0,0"
+                                                              ToolTip="{loc:Loc L041}" />
+                                                    <TextBlock Text="{loc:Loc L042}" Margin="12,0,0,0"
                                                                VerticalAlignment="Center" IsHitTestVisible="False"
                                                                FontSize="11.5" Foreground="{DynamicResource SyncFaintBrush}"
                                                                Visibility="{Binding HasLanDevices, Converter={StaticResource BoolToVisibility}, ConverterParameter=Inverse}" />
                                                 </Grid>
-                                                <Button x:Name="FindNetworkDevicesButton" Grid.Column="1" Content="Scan" Height="38" MinHeight="38"
+                                                <Button x:Name="FindNetworkDevicesButton" Grid.Column="1" Content="{loc:Loc L043}" Height="38" MinHeight="38"
                                                         MinWidth="84" Margin="8,0,0,0"
                                                         Command="{Binding FindNetworkDevicesCommand}"
-                                                        ToolTip="List the devices connected to your router and look for the SyncBox controller." />
+                                                        ToolTip="{loc:Loc L044}" />
                                             </Grid>
 
-                                            <CheckBox Content="Find the controller automatically"
+                                            <CheckBox Content="{loc:Loc L045}"
                                                       IsChecked="{Binding AutoFindOnNetwork}" Margin="0,12,0,0" />
 
-                                            <CheckBox Content="Connect automatically when it is found"
+                                            <CheckBox Content="{loc:Loc L046}"
                                                       IsChecked="{Binding AutoConnectController}" Margin="0,6,0,0"
-                                                      ToolTip="Connects the moment the controller answers the Wi-Fi handshake, like USB does." />
+                                                      ToolTip="{loc:Loc L047}" />
 
                                             <TextBlock Text="{Binding NetworkStatusText, Mode=OneWay}" FontSize="11.5"
                                                        Foreground="{DynamicResource SyncFaintBrush}"
@@ -649,18 +650,18 @@
 
                                             <UniformGrid Columns="2" Margin="0,12,0,0">
                                                 <StackPanel Margin="0,0,5,0">
-                                                    <TextBlock Text="CONTROLLER IP" Style="{StaticResource FieldLabel}" />
+                                                    <TextBlock Text="{loc:Loc L048}" Style="{StaticResource FieldLabel}" />
                                                     <TextBox Text="{Binding IpAddress, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True, NotifyOnValidationError=True}" />
                                                 </StackPanel>
                                                 <StackPanel Margin="5,0,0,0">
-                                                    <TextBlock Text="TELNET PORT" Style="{StaticResource FieldLabel}" />
+                                                    <TextBlock Text="{loc:Loc L049}" Style="{StaticResource FieldLabel}" />
                                                     <TextBox Text="{Binding Port, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True, NotifyOnValidationError=True}" />
                                                 </StackPanel>
                                             </UniformGrid>
 
                                             <Border Height="1" Background="{DynamicResource SyncBorderBrush}" Margin="0,14,0,0" />
 
-                                            <TextBlock Text="WI-FI NETWORKS IN RANGE" Style="{StaticResource FieldLabel}" Margin="0,12,0,4" />
+                                            <TextBlock Text="{loc:Loc L050}" Style="{StaticResource FieldLabel}" Margin="0,12,0,4" />
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" />
@@ -670,29 +671,29 @@
                                                     <ComboBox ItemsSource="{Binding AvailableWifiNetworks}"
                                                               SelectedItem="{Binding SelectedWifiNetwork}"
                                                               DisplayMemberPath="DisplayName"
-                                                              ToolTip="Every network Windows can see. SyncBox ones are listed first." />
-                                                    <TextBlock Text="No Wi-Fi networks found yet" Margin="12,0,0,0"
+                                                              ToolTip="{loc:Loc L051}" />
+                                                    <TextBlock Text="{loc:Loc L052}" Margin="12,0,0,0"
                                                                VerticalAlignment="Center" IsHitTestVisible="False"
                                                                FontSize="11.5" Foreground="{DynamicResource SyncFaintBrush}"
                                                                Visibility="{Binding HasWifiNetworks, Converter={StaticResource BoolToVisibility}, ConverterParameter=Inverse}" />
                                                 </Grid>
-                                                <Button x:Name="ScanWifiButton" Grid.Column="1" Content="Scan" Height="38" MinHeight="38"
+                                                <Button x:Name="ScanWifiButton" Grid.Column="1" Content="{loc:Loc L043}" Height="38" MinHeight="38"
                                                         MinWidth="84" Margin="8,0,0,0"
                                                         Command="{Binding ScanWifiCommand}"
-                                                        ToolTip="List the Wi-Fi networks in range and mark the SyncBox ones." />
+                                                        ToolTip="{loc:Loc L053}" />
                                             </Grid>
 
                                             <TextBlock Text="{Binding WifiStatusText, Mode=OneWay}" FontSize="11.5"
                                                        Foreground="{DynamicResource SyncFaintBrush}"
                                                        TextWrapping="Wrap" Margin="0,8,0,0" />
 
-                                            <CheckBox Content="Join the selected Wi-Fi network if needed"
+                                            <CheckBox Content="{loc:Loc L054}"
                                                       IsChecked="{Binding AutoDetectWifi}" Margin="0,10,0,0" />
 
-                                            <TextBlock Text="WIFI PASSWORD (OPTIONAL)" Style="{StaticResource FieldLabel}" Margin="0,12,0,4" />
+                                            <TextBlock Text="{loc:Loc L055}" Style="{StaticResource FieldLabel}" Margin="0,12,0,4" />
                                             <PasswordBox x:Name="WifiPasswordBox" MaxLength="128"
                                                          PasswordChanged="OnWifiPasswordChanged"
-                                                         ToolTip="Only needed when that network is secured. Saved in settings.json on this PC." />
+                                                         ToolTip="{loc:Loc L056}" />
                                         </StackPanel>
 
                                         <Button Content="{Binding ConnectButtonText, Mode=OneWay}" Height="46" Margin="0,18,0,0"
@@ -706,8 +707,8 @@
                                                     BorderBrush="{StaticResource SyncSuccessBrush}"
                                                     Command="{Binding StartCommand}">
                                                 <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="&#x25B6;" FontSize="13" VerticalAlignment="Center" Foreground="White" />
-                                                    <TextBlock Text="START" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                    <TextBlock Text="{loc:Loc L057}" FontSize="13" VerticalAlignment="Center" Foreground="White" />
+                                                    <TextBlock Text="{loc:Loc L058}" Margin="8,0,0,0" VerticalAlignment="Center"
                                                                Foreground="White" FontWeight="Bold" />
                                                 </StackPanel>
                                             </Button>
@@ -716,8 +717,8 @@
                                                     BorderBrush="{StaticResource SyncDangerBrush}"
                                                     Command="{Binding StopCommand}">
                                                 <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="&#x25A0;" FontSize="12" VerticalAlignment="Center" Foreground="White" />
-                                                    <TextBlock Text="STOP" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                    <TextBlock Text="{loc:Loc L059}" FontSize="12" VerticalAlignment="Center" Foreground="White" />
+                                                    <TextBlock Text="{loc:Loc L060}" Margin="8,0,0,0" VerticalAlignment="Center"
                                                                Foreground="White" FontWeight="Bold" />
                                                 </StackPanel>
                                             </Button>
@@ -730,29 +731,29 @@
                             <StackPanel Grid.Column="1" Margin="7,0,0,0">
                                 <Border Style="{StaticResource Card}">
                                     <StackPanel>
-                                        <ContentControl Style="{StaticResource SectionHeader}" Content="LED STRIP LAYOUT" />
+                                        <ContentControl Style="{StaticResource SectionHeader}" Content="{loc:Loc L061}" />
                                         <UniformGrid Columns="2">
                                             <StackPanel Margin="0,0,5,0">
-                                                <TextBlock Text="HORIZONTAL PER EDGE" Style="{StaticResource FieldLabel}" />
+                                                <TextBlock Text="{loc:Loc L062}" Style="{StaticResource FieldLabel}" />
                                                 <TextBox Text="{Binding HorizontalLedCount, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True, NotifyOnValidationError=True}" />
                                             </StackPanel>
                                             <StackPanel Margin="5,0,0,0">
-                                                <TextBlock Text="VERTICAL PER EDGE" Style="{StaticResource FieldLabel}" />
+                                                <TextBlock Text="{loc:Loc L063}" Style="{StaticResource FieldLabel}" />
                                                 <TextBox Text="{Binding VerticalLedCount, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True, NotifyOnValidationError=True}" />
                                             </StackPanel>
                                         </UniformGrid>
                                         <TextBlock Margin="0,12,0,0" Foreground="{DynamicResource SyncMutedBrush}">
                                             <Run Text="{Binding TotalLedCount, Mode=OneWay}" FontWeight="Bold" />
-                                            <Run Text=" LEDs in the perimeter ring · " />
+                                            <Run Text="{loc:Loc L064}" />
                                             <Run Text="{Binding FrameByteSize, Mode=OneWay}" FontWeight="Bold" />
-                                            <Run Text=" bytes per frame." />
+                                            <Run Text="{loc:Loc L065}" />
                                         </TextBlock>
                                     </StackPanel>
                                 </Border>
 
                                 <Border Style="{StaticResource Card}">
                                     <StackPanel>
-                                        <ContentControl Style="{StaticResource SectionHeader}" Content="LIVE PERIMETER PREVIEW" />
+                                        <ContentControl Style="{StaticResource SectionHeader}" Content="{loc:Loc L066}" />
                                         <Border Background="#090C1C" CornerRadius="12" Padding="12"
                                                 BorderBrush="#22274A" BorderThickness="1">
                                             <ItemsControl ItemsSource="{Binding LedPreviewItems}">
@@ -778,7 +779,7 @@
                 </TabItem>
 
                 <!-- ==================== TAB 2: EQUALIZER ==================== -->
-                <TabItem Header="Equalizer" Tag="{StaticResource IconEqualizer}" Style="{StaticResource SyncTabItem}">
+                <TabItem Header="{loc:Loc L067}" Tag="{StaticResource IconEqualizer}" Style="{StaticResource SyncTabItem}">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,6,0">
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -795,14 +796,14 @@
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <ContentControl Style="{StaticResource SectionHeader}" Content="SPECTRUM ANALYZER"
+                                            <ContentControl Style="{StaticResource SectionHeader}" Content="{loc:Loc L068}"
                                                             VerticalAlignment="Center" Margin="0" />
                                             <Button x:Name="AudioPreviewButton" Grid.Column="1"
                                                     Style="{StaticResource PrimaryButton}"
                                                     Content="{Binding AudioPreviewButtonText, Mode=OneWay}"
                                                     Height="34" MinHeight="34" MinWidth="112" Padding="14,5"
                                                     Command="{Binding ToggleAudioPreviewCommand}"
-                                                    ToolTip="Preview live audio on the spectrum bars and LED ring without needing a connected controller." />
+                                                    ToolTip="{loc:Loc L069}" />
                                         </Grid>
 
                                         <Border Background="#060913"
@@ -840,12 +841,12 @@
                                             </ItemsControl>
                                         </Border>
 
-                                        <TextBlock Text="AUDIO INPUT SOURCE" Style="{StaticResource FieldLabel}" />
+                                        <TextBlock Text="{loc:Loc L070}" Style="{StaticResource FieldLabel}" />
                                         <UniformGrid Columns="2" Height="38">
-                                            <RadioButton Content="System audio" Margin="0,0,4,0"
+                                            <RadioButton Content="{loc:Loc L071}" Margin="0,0,4,0"
                                                          Style="{StaticResource SegmentedToggle}"
                                                          IsChecked="{Binding UseMicrophone, Converter={StaticResource InverseBool}}" />
-                                            <RadioButton Content="Microphone" Margin="4,0,0,0"
+                                            <RadioButton Content="{loc:Loc L072}" Margin="4,0,0,0"
                                                          Style="{StaticResource SegmentedToggle}"
                                                          IsChecked="{Binding UseMicrophone}" />
                                         </UniformGrid>
@@ -858,7 +859,7 @@
 
                                 <Border Style="{StaticResource Card}" Margin="0">
                                     <StackPanel>
-                                        <ContentControl Style="{StaticResource SectionHeader}" Content="10-BAND GRAPHIC EQUALIZER" />
+                                        <ContentControl Style="{StaticResource SectionHeader}" Content="{loc:Loc L073}" />
 
                                         <Grid>
                                             <Grid.ColumnDefinitions>
@@ -868,11 +869,11 @@
                                             <ComboBox x:Name="EqualizerPresetCombo"
                                                       ItemsSource="{Binding EqualizerPresetNames}"
                                                       SelectedItem="{Binding SelectedEqualizerPreset}"
-                                                      ToolTip="Choose a frequency curve or drag any band slider for a custom curve." />
-                                            <Button x:Name="ResetEqualizerButton" Grid.Column="1" Content="Reset EQ"
+                                                      ToolTip="{loc:Loc L074}" />
+                                            <Button x:Name="ResetEqualizerButton" Grid.Column="1" Content="{loc:Loc L075}"
                                                     Height="38" MinHeight="38" MinWidth="96" Margin="8,0,0,0"
                                                     Command="{Binding ResetEqualizerCommand}"
-                                                    ToolTip="Reset all 10 frequency bands to 0 dB and restore default audio sensitivity." />
+                                                    ToolTip="{loc:Loc L076}" />
                                         </Grid>
 
                                         <Border Background="{DynamicResource SyncFieldBrush}"
@@ -916,33 +917,33 @@
                             <StackPanel Grid.Column="1" Margin="7,0,0,0">
                                 <Border Style="{StaticResource Card}" Margin="0">
                                     <StackPanel>
-                                        <ContentControl Style="{StaticResource SectionHeader}" Content="LED MUSIC VISUALIZER" />
+                                        <ContentControl Style="{StaticResource SectionHeader}" Content="{loc:Loc L077}" />
 
-                                        <TextBlock Text="ACTIVE SYNC MODE" Style="{StaticResource FieldLabel}" />
+                                        <TextBlock Text="{loc:Loc L078}" Style="{StaticResource FieldLabel}" />
                                         <UniformGrid Columns="2" Height="38" Margin="0,0,0,14">
-                                            <RadioButton Content="Screen Sync" Margin="0,0,4,0"
+                                            <RadioButton Content="{loc:Loc L079}" Margin="0,0,4,0"
                                                          Style="{StaticResource SegmentedToggle}"
                                                          IsChecked="{Binding UseMusicMode, Converter={StaticResource InverseBool}}" />
-                                            <RadioButton Content="Music Equalizer" Margin="4,0,0,0"
+                                            <RadioButton Content="{loc:Loc L080}" Margin="4,0,0,0"
                                                          Style="{StaticResource SegmentedToggle}"
                                                          IsChecked="{Binding UseMusicMode}" />
                                         </UniformGrid>
 
-                                        <TextBlock Text="LED EFFECT MODE" Style="{StaticResource FieldLabel}" />
+                                        <TextBlock Text="{loc:Loc L081}" Style="{StaticResource FieldLabel}" />
                                         <ComboBox ItemsSource="{Binding VisualModeOptions}"
                                                   SelectedItem="{Binding SelectedVisualModeOption}"
                                                   DisplayMemberPath="DisplayName"
                                                   Margin="0,0,0,12"
-                                                  ToolTip="How equalized sound frequencies map around your LED perimeter ring." />
+                                                  ToolTip="{loc:Loc L082}" />
 
-                                        <TextBlock Text="COLOUR PALETTE" Style="{StaticResource FieldLabel}" />
+                                        <TextBlock Text="{loc:Loc L083}" Style="{StaticResource FieldLabel}" />
                                         <ComboBox ItemsSource="{Binding PaletteOptions}"
                                                   SelectedItem="{Binding SelectedPaletteOption}"
                                                   DisplayMemberPath="DisplayName"
                                                   Margin="0,0,0,16"
-                                                  ToolTip="Colour gradient applied to the equalized LED bars and frequency zones." />
+                                                  ToolTip="{loc:Loc L084}" />
 
-                                        <TextBlock Text="SENSITIVITY (GAIN)" Style="{StaticResource FieldLabel}" />
+                                        <TextBlock Text="{loc:Loc L085}" Style="{StaticResource FieldLabel}" />
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
@@ -955,7 +956,7 @@
                                                        Foreground="{DynamicResource SyncMutedBrush}" FontWeight="SemiBold" />
                                         </Grid>
 
-                                        <TextBlock Text="NOISE GATE" Style="{StaticResource FieldLabel}" Margin="0,14,0,0" />
+                                        <TextBlock Text="{loc:Loc L086}" Style="{StaticResource FieldLabel}" Margin="0,14,0,0" />
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
@@ -968,7 +969,7 @@
                                                        Foreground="{DynamicResource SyncMutedBrush}" FontWeight="SemiBold" />
                                         </Grid>
 
-                                        <TextBlock Text="DECAY SMOOTHING" Style="{StaticResource FieldLabel}" Margin="0,14,0,0" />
+                                        <TextBlock Text="{loc:Loc L087}" Style="{StaticResource FieldLabel}" Margin="0,14,0,0" />
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
@@ -981,7 +982,7 @@
                                                        Foreground="{DynamicResource SyncMutedBrush}" FontWeight="SemiBold" />
                                         </Grid>
 
-                                        <TextBlock Text="LED RING OUTPUT" Style="{StaticResource FieldLabel}" Margin="0,18,0,6" />
+                                        <TextBlock Text="{loc:Loc L088}" Style="{StaticResource FieldLabel}" Margin="0,18,0,6" />
                                         <Border Background="#090C1C" CornerRadius="11" Padding="10"
                                                 BorderBrush="#22274A" BorderThickness="1">
                                             <ItemsControl ItemsSource="{Binding LedPreviewItems}">
@@ -1007,7 +1008,7 @@
                 </TabItem>
 
                 <!-- ==================== TAB 3: SETTINGS ==================== -->
-                <TabItem Header="Settings" Tag="{StaticResource IconSettings}" Style="{StaticResource SyncTabItem}">
+                <TabItem Header="{loc:Loc L033}" Tag="{StaticResource IconSettings}" Style="{StaticResource SyncTabItem}">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,6,0">
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -1019,12 +1020,12 @@
                             <StackPanel Grid.Column="0" Margin="0,0,7,0">
                                 <Border Style="{StaticResource Card}">
                                     <StackPanel>
-                                        <ContentControl Style="{StaticResource SectionHeader}" Content="CAPTURE ENGINE" />
+                                        <ContentControl Style="{StaticResource SectionHeader}" Content="{loc:Loc L089}" />
                                         <UniformGrid Columns="2" Height="40">
-                                            <RadioButton Content="GPU / DXGI" Margin="0,0,4,0"
+                                            <RadioButton Content="{loc:Loc L090}" Margin="0,0,4,0"
                                                          Style="{StaticResource SegmentedToggle}"
                                                          IsChecked="{Binding UseGpu}" />
-                                            <RadioButton Content="CPU / GDI" Margin="4,0,0,0"
+                                            <RadioButton Content="{loc:Loc L091}" Margin="4,0,0,0"
                                                          Style="{StaticResource SegmentedToggle}"
                                                          IsChecked="{Binding UseGpu, Converter={StaticResource InverseBool}}" />
                                         </UniformGrid>
@@ -1037,12 +1038,12 @@
 
                                 <Border Style="{StaticResource Card}">
                                     <StackPanel>
-                                        <ContentControl Style="{StaticResource SectionHeader}" Content="CAPTURE TARGET" />
+                                        <ContentControl Style="{StaticResource SectionHeader}" Content="{loc:Loc L092}" />
                                         <UniformGrid Columns="2" Height="40" Margin="0,0,0,12">
-                                            <RadioButton Content="Full desktop" Margin="0,0,4,0"
+                                            <RadioButton Content="{loc:Loc L093}" Margin="0,0,4,0"
                                                          Style="{StaticResource SegmentedToggle}"
                                                          IsChecked="{Binding CaptureWholeDesktop}" />
-                                            <RadioButton Content="Single app" Margin="4,0,0,0"
+                                            <RadioButton Content="{loc:Loc L094}" Margin="4,0,0,0"
                                                          Style="{StaticResource SegmentedToggle}"
                                                          IsChecked="{Binding CaptureWholeDesktop, Converter={StaticResource InverseBool}}" />
                                         </UniformGrid>
@@ -1053,7 +1054,7 @@
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <StackPanel>
-                                                <TextBlock Text="WINDOW" Style="{StaticResource FieldLabel}" />
+                                                <TextBlock Text="{loc:Loc L095}" Style="{StaticResource FieldLabel}" />
                                                 <ComboBox ItemsSource="{Binding ActiveWindows}"
                                                           SelectedItem="{Binding SelectedWindow}">
                                                     <ComboBox.ItemTemplate>
@@ -1068,15 +1069,15 @@
                                                     </ComboBox.ItemTemplate>
                                                 </ComboBox>
                                             </StackPanel>
-                                            <Button Grid.Column="1" Content="Refresh" Margin="10,0,0,0"
+                                            <Button Grid.Column="1" Content="{loc:Loc L096}" Margin="10,0,0,0"
                                                     VerticalAlignment="Bottom" Height="38" MinHeight="38"
                                                     Command="{Binding RefreshWindowsCommand}" />
                                         </Grid>
 
-                                        <CheckBox Content="Cinematic letterbox bar detection"
+                                        <CheckBox Content="{loc:Loc L097}"
                                                   IsChecked="{Binding IsCinematicMode}" Margin="0,14,0,0" />
 
-                                        <TextBlock Text="BAR DETECTION THRESHOLD" Style="{StaticResource FieldLabel}" Margin="0,14,0,0" />
+                                        <TextBlock Text="{loc:Loc L098}" Style="{StaticResource FieldLabel}" Margin="0,14,0,0" />
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
@@ -1093,8 +1094,8 @@
 
                                 <Border Style="{StaticResource Card}" Margin="0">
                                     <StackPanel>
-                                        <ContentControl Style="{StaticResource SectionHeader}" Content="TRANSPORT &amp; TIMING" />
-                                        <TextBlock Text="FRAME RATE LIMIT" Style="{StaticResource FieldLabel}" />
+                                        <ContentControl Style="{StaticResource SectionHeader}" Content="{loc:Loc L099}" />
+                                        <TextBlock Text="{loc:Loc L100}" Style="{StaticResource FieldLabel}" />
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
@@ -1107,9 +1108,9 @@
                                                        Foreground="{DynamicResource SyncMutedBrush}" FontWeight="SemiBold" />
                                         </Grid>
 
-                                        <CheckBox Content="Wait for a device ACK after every frame"
+                                        <CheckBox Content="{loc:Loc L101}"
                                                   IsChecked="{Binding RequireAck}" Margin="0,10,0,0" />
-                                        <TextBlock Text="Answer with O or AA 55 02. Waits 12 ms per frame (USB Serial only)."
+                                        <TextBlock Text="{loc:Loc L102}"
                                                    FontSize="11.5" Foreground="{DynamicResource SyncFaintBrush}"
                                                    TextWrapping="Wrap" Margin="0,6,0,0" />
                                     </StackPanel>
@@ -1120,8 +1121,8 @@
                             <StackPanel Grid.Column="1" Margin="7,0,0,0">
                                 <Border Style="{StaticResource Card}">
                                     <StackPanel>
-                                        <ContentControl Style="{StaticResource SectionHeader}" Content="COLOUR PIPELINE" />
-                                        <TextBlock Text="BRIGHTNESS" Style="{StaticResource FieldLabel}" />
+                                        <ContentControl Style="{StaticResource SectionHeader}" Content="{loc:Loc L103}" />
+                                        <TextBlock Text="{loc:Loc L104}" Style="{StaticResource FieldLabel}" />
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
@@ -1134,7 +1135,7 @@
                                                        Foreground="{DynamicResource SyncMutedBrush}" FontWeight="SemiBold" />
                                         </Grid>
 
-                                        <TextBlock Text="GAMMA" Style="{StaticResource FieldLabel}" Margin="0,14,0,0" />
+                                        <TextBlock Text="{loc:Loc L105}" Style="{StaticResource FieldLabel}" Margin="0,14,0,0" />
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
@@ -1147,7 +1148,7 @@
                                                        Foreground="{DynamicResource SyncMutedBrush}" FontWeight="SemiBold" />
                                         </Grid>
 
-                                        <TextBlock Text="SATURATION" Style="{StaticResource FieldLabel}" Margin="0,14,0,0" />
+                                        <TextBlock Text="{loc:Loc L106}" Style="{StaticResource FieldLabel}" Margin="0,14,0,0" />
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
@@ -1164,8 +1165,8 @@
 
                                 <Border Style="{StaticResource Card}">
                                     <StackPanel>
-                                        <ContentControl Style="{StaticResource SectionHeader}" Content="RESPONSE &amp; SAMPLING" />
-                                        <TextBlock Text="SMOOTHING" Style="{StaticResource FieldLabel}" />
+                                        <ContentControl Style="{StaticResource SectionHeader}" Content="{loc:Loc L107}" />
+                                        <TextBlock Text="{loc:Loc L108}" Style="{StaticResource FieldLabel}" />
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
@@ -1178,7 +1179,7 @@
                                                        Foreground="{DynamicResource SyncMutedBrush}" FontWeight="SemiBold" />
                                         </Grid>
 
-                                        <TextBlock Text="SAMPLE AVERAGE (PIXELS PER LED)" Style="{StaticResource FieldLabel}" Margin="0,14,0,0" />
+                                        <TextBlock Text="{loc:Loc L109}" Style="{StaticResource FieldLabel}" Margin="0,14,0,0" />
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
@@ -1192,17 +1193,34 @@
                                         </Grid>
 
                                         <UniformGrid Columns="2" Margin="0,18,0,0">
-                                            <Button Content="Reset tuning" Margin="0,0,5,0" Command="{Binding ResetTuningCommand}" />
-                                            <Button Content="Clear smoothing" Margin="5,0,0,0" Command="{Binding ResetSmoothingCommand}" />
+                                            <Button Content="{loc:Loc L110}" Margin="0,0,5,0" Command="{Binding ResetTuningCommand}" />
+                                            <Button Content="{loc:Loc L111}" Margin="5,0,0,0" Command="{Binding ResetSmoothingCommand}" />
                                         </UniformGrid>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <ContentControl Style="{StaticResource SectionHeader}" Content="{loc:Loc L112}" />
+                                        <UniformGrid Columns="2" Height="40">
+                                            <RadioButton Content="{loc:Loc L113}" Margin="0,0,4,0"
+                                                         Style="{StaticResource SegmentedToggle}"
+                                                         IsChecked="{Binding UsePersianLanguage}" />
+                                            <RadioButton Content="{loc:Loc L114}" Margin="4,0,0,0"
+                                                         Style="{StaticResource SegmentedToggle}"
+                                                         IsChecked="{Binding UsePersianLanguage, Converter={StaticResource InverseBool}}" />
+                                        </UniformGrid>
+                                        <TextBlock Text="{loc:Loc L115}"
+                                                   FontSize="11.5" Foreground="{DynamicResource SyncFaintBrush}"
+                                                   TextWrapping="Wrap" Margin="0,10,0,0" />
                                     </StackPanel>
                                 </Border>
 
                                 <Border Style="{StaticResource Card}" Margin="0">
                                     <StackPanel>
-                                        <ContentControl Style="{StaticResource SectionHeader}" Content="PERSISTENCE" />
+                                        <ContentControl Style="{StaticResource SectionHeader}" Content="{loc:Loc L116}" />
                                         <Button Style="{StaticResource PrimaryButton}" Height="42"
-                                                Content="Save settings" Command="{Binding PersistSettingsCommand}" />
+                                                Content="{loc:Loc L117}" Command="{Binding PersistSettingsCommand}" />
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
@@ -1211,7 +1229,7 @@
                 </TabItem>
 
                 <!-- ==================== TAB 4: ABOUT ==================== -->
-                <TabItem Header="About" Tag="{StaticResource IconAbout}" Style="{StaticResource SyncTabItem}">
+                <TabItem Header="{loc:Loc L118}" Tag="{StaticResource IconAbout}" Style="{StaticResource SyncTabItem}">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,6,0">
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -1222,19 +1240,19 @@
                             <StackPanel Grid.Column="0" Margin="0,0,7,0">
                                 <Border Style="{StaticResource Card}" Margin="0">
                                     <StackPanel>
-                                        <ContentControl Style="{StaticResource SectionHeader}" Content="QUICK START" />
+                                        <ContentControl Style="{StaticResource SectionHeader}" Content="{loc:Loc L119}" />
                                         <Grid Margin="0,0,0,14">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
                                             <Border Style="{StaticResource StepBadge}">
-                                                <TextBlock Text="1" Style="{StaticResource StepText}" />
+                                                <TextBlock Text="{loc:Loc L120}" Style="{StaticResource StepText}" />
                                             </Border>
                                             <StackPanel Grid.Column="1" Margin="12,0,0,0">
-                                                <TextBlock Text="Power the controller" FontWeight="SemiBold"
+                                                <TextBlock Text="{loc:Loc L121}" FontWeight="SemiBold"
                                                            Foreground="{DynamicResource SyncTextBrush}" />
-                                                <TextBlock Text="Plug it into USB, or switch it on and join it to the same router as this PC." FontSize="11.5"
+                                                <TextBlock Text="{loc:Loc L122}" FontSize="11.5"
                                                            Foreground="{DynamicResource SyncFaintBrush}"
                                                            TextWrapping="Wrap" Margin="0,2,0,0" />
                                             </StackPanel>
@@ -1245,12 +1263,12 @@
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
                                             <Border Style="{StaticResource StepBadge}">
-                                                <TextBlock Text="2" Style="{StaticResource StepText}" />
+                                                <TextBlock Text="{loc:Loc L123}" Style="{StaticResource StepText}" />
                                             </Border>
                                             <StackPanel Grid.Column="1" Margin="12,0,0,0">
-                                                <TextBlock Text="Choose the interface" FontWeight="SemiBold"
+                                                <TextBlock Text="{loc:Loc L124}" FontWeight="SemiBold"
                                                            Foreground="{DynamicResource SyncTextBrush}" />
-                                                <TextBlock Text="Pick USB Serial or WI-FI / TELNET on Home or inside the Device tab." FontSize="11.5"
+                                                <TextBlock Text="{loc:Loc L125}" FontSize="11.5"
                                                            Foreground="{DynamicResource SyncFaintBrush}"
                                                            TextWrapping="Wrap" Margin="0,2,0,0" />
                                             </StackPanel>
@@ -1261,12 +1279,12 @@
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
                                             <Border Style="{StaticResource StepBadge}">
-                                                <TextBlock Text="3" Style="{StaticResource StepText}" />
+                                                <TextBlock Text="{loc:Loc L126}" Style="{StaticResource StepText}" />
                                             </Border>
                                             <StackPanel Grid.Column="1" Margin="12,0,0,0">
-                                                <TextBlock Text="Detect or Scan" FontWeight="SemiBold"
+                                                <TextBlock Text="{loc:Loc L127}" FontWeight="SemiBold"
                                                            Foreground="{DynamicResource SyncTextBrush}" />
-                                                <TextBlock Text="USB: press Detect in Device. Wi-Fi: press Scan to list devices on your router." FontSize="11.5"
+                                                <TextBlock Text="{loc:Loc L128}" FontSize="11.5"
                                                            Foreground="{DynamicResource SyncFaintBrush}"
                                                            TextWrapping="Wrap" Margin="0,2,0,0" />
                                             </StackPanel>
@@ -1277,12 +1295,12 @@
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
                                             <Border Style="{StaticResource StepBadge}">
-                                                <TextBlock Text="4" Style="{StaticResource StepText}" />
+                                                <TextBlock Text="{loc:Loc L129}" Style="{StaticResource StepText}" />
                                             </Border>
                                             <StackPanel Grid.Column="1" Margin="12,0,0,0">
-                                                <TextBlock Text="Pick Screen Capture or Music Equalizer" FontWeight="SemiBold"
+                                                <TextBlock Text="{loc:Loc L130}" FontWeight="SemiBold"
                                                            Foreground="{DynamicResource SyncTextBrush}" />
-                                                <TextBlock Text="Click the LED Mode card on Home or open Equalizer to shape the 10 frequency bands." FontSize="11.5"
+                                                <TextBlock Text="{loc:Loc L131}" FontSize="11.5"
                                                            Foreground="{DynamicResource SyncFaintBrush}"
                                                            TextWrapping="Wrap" Margin="0,2,0,0" />
                                             </StackPanel>
@@ -1293,12 +1311,12 @@
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
                                             <Border Style="{StaticResource StepBadge}">
-                                                <TextBlock Text="5" Style="{StaticResource StepText}" />
+                                                <TextBlock Text="{loc:Loc L132}" Style="{StaticResource StepText}" />
                                             </Border>
                                             <StackPanel Grid.Column="1" Margin="12,0,0,0">
-                                                <TextBlock Text="Start Syncing" FontWeight="SemiBold"
+                                                <TextBlock Text="{loc:Loc L133}" FontWeight="SemiBold"
                                                            Foreground="{DynamicResource SyncTextBrush}" />
-                                                <TextBlock Text="Press Start Syncing on Home (or START in Device) to stream live colours to your LEDs." FontSize="11.5"
+                                                <TextBlock Text="{loc:Loc L134}" FontSize="11.5"
                                                            Foreground="{DynamicResource SyncFaintBrush}"
                                                            TextWrapping="Wrap" Margin="0,2,0,0" />
                                             </StackPanel>
@@ -1307,20 +1325,106 @@
                                 </Border>
                             </StackPanel>
 
+                                <Border Style="{StaticResource Card}">
+                                    <StackPanel>
+                                        <ContentControl Style="{StaticResource SectionHeader}" Content="{loc:Loc L135}" />
+                                        <Grid Margin="0,0,0,14">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Style="{StaticResource StepBadge}">
+                                                <TextBlock Text="{loc:Loc L120}" Style="{StaticResource StepText}" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                                                <TextBlock Text="{loc:Loc L136}" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource SyncTextBrush}" />
+                                                <TextBlock Text="{loc:Loc L137}" FontSize="11.5"
+                                                           Foreground="{DynamicResource SyncFaintBrush}"
+                                                           TextWrapping="Wrap" Margin="0,2,0,0" />
+                                            </StackPanel>
+                                        </Grid>
+                                        <Grid Margin="0,0,0,14">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Style="{StaticResource StepBadge}">
+                                                <TextBlock Text="{loc:Loc L123}" Style="{StaticResource StepText}" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                                                <TextBlock Text="{loc:Loc L138}" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource SyncTextBrush}" />
+                                                <TextBlock Text="{loc:Loc L139}" FontSize="11.5"
+                                                           Foreground="{DynamicResource SyncFaintBrush}"
+                                                           TextWrapping="Wrap" Margin="0,2,0,0" />
+                                            </StackPanel>
+                                        </Grid>
+                                        <Grid Margin="0,0,0,14">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Style="{StaticResource StepBadge}">
+                                                <TextBlock Text="{loc:Loc L126}" Style="{StaticResource StepText}" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                                                <TextBlock Text="{loc:Loc L140}" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource SyncTextBrush}" />
+                                                <TextBlock Text="{loc:Loc L141}" FontSize="11.5"
+                                                           Foreground="{DynamicResource SyncFaintBrush}"
+                                                           TextWrapping="Wrap" Margin="0,2,0,0" />
+                                            </StackPanel>
+                                        </Grid>
+                                        <Grid Margin="0,0,0,14">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Style="{StaticResource StepBadge}">
+                                                <TextBlock Text="{loc:Loc L129}" Style="{StaticResource StepText}" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                                                <TextBlock Text="{loc:Loc L142}" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource SyncTextBrush}" />
+                                                <TextBlock Text="{loc:Loc L143}" FontSize="11.5"
+                                                           Foreground="{DynamicResource SyncFaintBrush}"
+                                                           TextWrapping="Wrap" Margin="0,2,0,0" />
+                                            </StackPanel>
+                                        </Grid>
+                                        <Grid Margin="0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Style="{StaticResource StepBadge}">
+                                                <TextBlock Text="{loc:Loc L132}" Style="{StaticResource StepText}" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                                                <TextBlock Text="{loc:Loc L144}" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource SyncTextBrush}" />
+                                                <TextBlock Text="{loc:Loc L145}" FontSize="11.5"
+                                                           Foreground="{DynamicResource SyncFaintBrush}"
+                                                           TextWrapping="Wrap" Margin="0,2,0,0" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
                             <StackPanel Grid.Column="1" Margin="7,0,0,0">
                                 <Border Style="{StaticResource Card}">
                                     <StackPanel>
-                                        <ContentControl Style="{StaticResource SectionHeader}" Content="GOOD TO KNOW" />
-                                        <TextBlock Text="&#x2022;  USB serial always runs at 1,000,000 baud. Over Wi-Fi there is no baud rate at all: the app opens the firmware's Telnet server on TCP port 23, asks the same AF 05 D1 status question, and streams frames at network speed."
+                                        <ContentControl Style="{StaticResource SectionHeader}" Content="{loc:Loc L146}" />
+                                        <TextBlock Text="{loc:Loc L147}"
                                                    FontSize="12" Foreground="{DynamicResource SyncMutedBrush}"
                                                    TextWrapping="Wrap" Margin="0,0,0,8" />
-                                        <TextBlock Text="&#x2022;  Music Equalizer captures system playback (WASAPI loopback) or microphone audio across 10 octave bands (32 Hz to 16 kHz) with presets, dB faders and four LED visual modes."
+                                        <TextBlock Text="{loc:Loc L148}"
                                                    FontSize="12" Foreground="{DynamicResource SyncMutedBrush}"
                                                    TextWrapping="Wrap" Margin="0,0,0,8" />
-                                        <TextBlock Text="&#x2022;  LED layout is set in Device: H LEDs along each horizontal edge and V along each vertical edge, for 2 × (H + V) LEDs clockwise from top-left."
+                                        <TextBlock Text="{loc:Loc L149}"
                                                    FontSize="12" Foreground="{DynamicResource SyncMutedBrush}"
                                                    TextWrapping="Wrap" Margin="0,0,0,8" />
-                                        <TextBlock Text="&#x2022;  Use the Theme switch in the bottom-left sidebar to switch instantly between Frost Light and Midnight Dark workspace themes."
+                                        <TextBlock Text="{loc:Loc L150}"
                                                    FontSize="12" Foreground="{DynamicResource SyncMutedBrush}"
                                                    TextWrapping="Wrap" />
                                     </StackPanel>
@@ -1328,25 +1432,25 @@
 
                                 <Border Style="{StaticResource Card}" Margin="0">
                                     <StackPanel>
-                                        <ContentControl Style="{StaticResource SectionHeader}" Content="TROUBLESHOOTING" />
-                                        <TextBlock Text="No controller on USB" FontWeight="SemiBold" FontSize="12"
+                                        <ContentControl Style="{StaticResource SectionHeader}" Content="{loc:Loc L151}" />
+                                        <TextBlock Text="{loc:Loc L152}" FontWeight="SemiBold" FontSize="12"
                                                    Foreground="{DynamicResource SyncTextBrush}" />
-                                        <TextBlock Text="Close other programs holding the serial port (Arduino IDE, serial monitors), then press Detect again."
+                                        <TextBlock Text="{loc:Loc L153}"
                                                    FontSize="11.5" Foreground="{DynamicResource SyncFaintBrush}"
                                                    TextWrapping="Wrap" Margin="0,2,0,10" />
-                                        <TextBlock Text="Controller missing from Wi-Fi list" FontWeight="SemiBold" FontSize="12"
+                                        <TextBlock Text="{loc:Loc L154}" FontWeight="SemiBold" FontSize="12"
                                                    Foreground="{DynamicResource SyncTextBrush}" />
-                                        <TextBlock Text="Ensure both devices share the same router. Guest networks, AP isolation or VPNs can block discovery."
+                                        <TextBlock Text="{loc:Loc L155}"
                                                    FontSize="11.5" Foreground="{DynamicResource SyncFaintBrush}"
                                                    TextWrapping="Wrap" Margin="0,2,0,10" />
-                                        <TextBlock Text="Connected over Wi-Fi but the LEDs stay dark" FontWeight="SemiBold" FontSize="12"
+                                        <TextBlock Text="{loc:Loc L156}" FontWeight="SemiBold" FontSize="12"
                                                    Foreground="{DynamicResource SyncTextBrush}" />
-                                        <TextBlock Text="The firmware serves the same AF 05 D1 status question over Wi-Fi through a Telnet server on TCP port 23. Keep TELNET PORT at 23 unless the firmware was changed, check that the controller and this PC are on the same router, and allow SyncBox through Windows Firewall on private networks if the connection is refused."
+                                        <TextBlock Text="{loc:Loc L157}"
                                                    FontSize="11.5" Foreground="{DynamicResource SyncFaintBrush}"
                                                    TextWrapping="Wrap" Margin="0,2,0,10" />
-                                        <TextBlock Text="Nothing lights up" FontWeight="SemiBold" FontSize="12"
+                                        <TextBlock Text="{loc:Loc L158}" FontWeight="SemiBold" FontSize="12"
                                                    Foreground="{DynamicResource SyncTextBrush}" />
-                                        <TextBlock Text="Press Test LEDs on Home: the strip should flash white and clear again. If it stays dark, check that Horizontal and Vertical LED counts in Device match your strip, and raise Brightness on Home."
+                                        <TextBlock Text="{loc:Loc L159}"
                                                    FontSize="11.5" Foreground="{DynamicResource SyncFaintBrush}"
                                                    TextWrapping="Wrap" />
                                     </StackPanel>

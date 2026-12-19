@@ -11,6 +11,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SyncBox.Localization;
 using SyncBox.Services;
 
 namespace SyncBox.ViewModels
@@ -114,13 +115,13 @@ namespace SyncBox.ViewModels
         private string wifiPassword = string.Empty;
 
         [ObservableProperty]
-        private string wifiStatusText = "Scan to list the Wi-Fi networks in range.";
+        private string wifiStatusText = Localization.S("Scan to list the Wi-Fi networks in range.");
 
         [ObservableProperty]
         private WifiNetwork? selectedWifiNetwork;
 
         [ObservableProperty]
-        private string networkStatusText = "Scan to list the devices connected to your router.";
+        private string networkStatusText = Localization.S("Scan to list the devices connected to your router.");
 
         [ObservableProperty]
         private LanDevice? selectedLanDevice;
@@ -228,6 +229,13 @@ namespace SyncBox.ViewModels
 
         [ObservableProperty]
         private bool isDarkTheme;
+
+        /// <summary>
+        /// True while the interface is Persian, which is the default. The text of the
+        /// window is built once, at load time, so a change takes effect on the next start.
+        /// </summary>
+        [ObservableProperty]
+        private bool usePersianLanguage = true;
 
         [ObservableProperty]
         private string selectedHomeColorMode = "Auto";
@@ -400,8 +408,8 @@ namespace SyncBox.ViewModels
         /// the fixed 1,000,000 rate.
         /// </summary>
         public string TransportHint => UseWifi
-            ? "Wi-Fi / Telnet (TCP 23) \u00B7 no baud rate \u2014 frames go at network speed"
-            : "USB serial \u00B7 fixed 1,000,000 baud";
+            ? Localization.S("Wi-Fi / Telnet (TCP 23) \u00B7 no baud rate \u2014 frames go at network speed")
+            : Localization.S("USB serial \u00B7 fixed 1,000,000 baud");
 
         public string SidebarDeviceName => !string.IsNullOrWhiteSpace(DeviceVersionText)
             ? DeviceVersionText
@@ -604,6 +612,17 @@ namespace SyncBox.ViewModels
         }
 
         partial void OnDeviceVersionTextChanged(string value) => OnPropertyChanged(nameof(SidebarDeviceName));
+
+        partial void OnUsePersianLanguageChanged(bool value)
+        {
+            if (!_initialized)
+            {
+                return;
+            }
+
+            SaveSettings();
+            Message("Language saved. Restart SyncBox to see the new language.");
+        }
 
         partial void OnIsDarkThemeChanged(bool value)
         {
@@ -834,6 +853,7 @@ namespace SyncBox.ViewModels
             AutoDetectWifi = sanitized.AutoDetectWifi;
             AutoFindOnNetwork = sanitized.AutoFindOnNetwork;
             AutoConnectController = sanitized.AutoConnectController;
+            UsePersianLanguage = Localization.Normalize(sanitized.Language) == Localization.Persian;
             WifiPassword = sanitized.WifiPassword;
             HorizontalLedCount = LedLimits.Clamp(sanitized.HorizontalLedCount);
             VerticalLedCount = LedLimits.Clamp(sanitized.VerticalLedCount);
@@ -898,6 +918,7 @@ namespace SyncBox.ViewModels
                 AutoDetectWifi = AutoDetectWifi,
                 AutoFindOnNetwork = AutoFindOnNetwork,
                 AutoConnectController = AutoConnectController,
+                Language = UsePersianLanguage ? Localization.Persian : Localization.English,
                 WifiPassword = WifiPassword,
                 HorizontalLedCount = HorizontalLedCount,
                 VerticalLedCount = VerticalLedCount,
@@ -980,8 +1001,8 @@ namespace SyncBox.ViewModels
                 DisposeTransport();
                 IsConnected = false;
                 IsControllerDetected = false;
-                ConnectionSummary = "Disconnected";
-                StatusText = "Disconnected";
+                ConnectionSummary = Localization.S("Disconnected");
+                StatusText = Localization.S("Disconnected");
                 SaveSettings();
                 return;
             }
@@ -1007,7 +1028,7 @@ namespace SyncBox.ViewModels
 
             if (automatic)
             {
-                StatusText = "Searching on Wi-Fi...";
+                StatusText = Localization.S("Searching on Wi-Fi...");
             }
 
             CancellationToken token = _wifiAutoConnectCancellation.Token;
@@ -1030,7 +1051,7 @@ namespace SyncBox.ViewModels
                     ? $"No Sync Box answered on {IpAddress}:{Port} yet. Check that the controller is powered on and on the same network, then press CONNECT."
                     : $"No controller answered the status question on {IpAddress}:{Port}. Check the address and the Telnet port, then press CONNECT again.";
                 NetworkStatusText = message;
-                StatusText = "No controller";
+                StatusText = Localization.S("No controller");
                 Message(message, isError: true);
                 return;
             }
@@ -1056,7 +1077,7 @@ namespace SyncBox.ViewModels
             catch (Exception ex)
             {
                 Message(ex.Message, isError: true);
-                StatusText = "Connect failed";
+                StatusText = Localization.S("Connect failed");
                 return;
             }
 
@@ -1446,7 +1467,7 @@ namespace SyncBox.ViewModels
             }
 
             IsNetworkBusy = true;
-            NetworkStatusText = "Looking for devices on your network...";
+            NetworkStatusText = Localization.S("Looking for devices on your network...");
             int port = Port;
 
             try
@@ -1467,7 +1488,7 @@ namespace SyncBox.ViewModels
             }
             catch (Exception ex)
             {
-                NetworkStatusText = "The network scan failed: " + ex.Message;
+                NetworkStatusText = Localization.S("The network scan failed: ") + ex.Message;
                 return new LanScanResult(false, NetworkStatusText, Array.Empty<LanDevice>(), Array.Empty<string>());
             }
             finally
@@ -1504,7 +1525,7 @@ namespace SyncBox.ViewModels
             }
 
             IsNetworkBusy = true;
-            WifiStatusText = "Scanning the Wi-Fi networks in range...";
+            WifiStatusText = Localization.S("Scanning the Wi-Fi networks in range...");
             try
             {
                 using var budget = new CancellationTokenSource(WifiScanBudget);
@@ -1515,7 +1536,7 @@ namespace SyncBox.ViewModels
             }
             catch (Exception ex)
             {
-                WifiStatusText = "The Wi-Fi scan failed: " + ex.Message;
+                WifiStatusText = Localization.S("The Wi-Fi scan failed: ") + ex.Message;
                 Message(WifiStatusText, isError: true);
             }
             finally
@@ -1532,7 +1553,7 @@ namespace SyncBox.ViewModels
             }
 
             IsNetworkBusy = true;
-            WifiStatusText = "Searching for the SyncBox Wi-Fi network...";
+            WifiStatusText = Localization.S("Searching for the SyncBox Wi-Fi network...");
             string? preferredSsid = SelectedWifiNetwork?.Ssid;
             string password = WifiPassword;
 
@@ -1549,7 +1570,7 @@ namespace SyncBox.ViewModels
             }
             catch (Exception ex)
             {
-                WifiStatusText = "The Wi-Fi connection failed: " + ex.Message;
+                WifiStatusText = Localization.S("The Wi-Fi connection failed: ") + ex.Message;
                 return WifiJoinOutcome.Failed(WifiStatusText, Array.Empty<WifiNetwork>());
             }
             finally
@@ -1593,7 +1614,7 @@ namespace SyncBox.ViewModels
             if (!outcome.Found)
             {
                 Message(outcome.Summary, isError: true);
-                StatusText = "No controller";
+                StatusText = Localization.S("No controller");
                 return;
             }
 
@@ -1611,7 +1632,7 @@ namespace SyncBox.ViewModels
             catch (Exception ex)
             {
                 Message(ex.Message, isError: true);
-                StatusText = "Connect failed";
+                StatusText = Localization.S("Connect failed");
                 return;
             }
 
@@ -1641,7 +1662,7 @@ namespace SyncBox.ViewModels
             ConnectionSummary = UseWifi
                 ? transport.Name + (verified ? " (verified)" : " (unverified)")
                 : transport.Name;
-            StatusText = "Connected";
+            StatusText = Localization.S("Connected");
             Message(note);
             SaveSettings();
         }
@@ -1654,7 +1675,7 @@ namespace SyncBox.ViewModels
             {
                 IsControllerDetected = false;
                 Message(outcome.Summary, isError: true);
-                StatusText = "No controller";
+                StatusText = Localization.S("No controller");
                 return;
             }
 
@@ -1770,7 +1791,7 @@ namespace SyncBox.ViewModels
             _cancellation = cancellation;
             IsBusy = true;
             IsStreaming = true;
-            StatusText = "Streaming";
+            StatusText = Localization.S("Streaming");
             Fps = 0;
             _lastNoteMs = 0;
             _frameClock.Restart();
@@ -1796,7 +1817,7 @@ namespace SyncBox.ViewModels
             {
             }
 
-            StatusText = "Stopping";
+            StatusText = Localization.S("Stopping");
         }
 
         private void SwapAckSignal() => _ackSignal = new SemaphoreSlim(0, 1);
@@ -2103,7 +2124,7 @@ namespace SyncBox.ViewModels
                 Post(() =>
                 {
                     Message("Capture stopped: " + ex.Message, isError: true);
-                    StatusText = "Faulted";
+                    StatusText = Localization.S("Faulted");
                 });
             }
             finally
@@ -2125,7 +2146,7 @@ namespace SyncBox.ViewModels
                     IsStreaming = false;
                     IsBusy = false;
                     Fps = 0;
-                    StatusText = "Stopped";
+                    StatusText = Localization.S("Stopped");
                 });
             }
         }
@@ -2278,7 +2299,7 @@ namespace SyncBox.ViewModels
             if (IsAudioPreview)
             {
                 StopAudioPreview(waitForExit: false);
-                AudioStatusText = "Audio preview stopped.";
+                AudioStatusText = Localization.S("Audio preview stopped.");
                 return;
             }
 
@@ -2341,7 +2362,7 @@ namespace SyncBox.ViewModels
             if (IsAudioPreview)
             {
                 StopAudioPreview(waitForExit: false);
-                AudioStatusText = "Audio preview stopped.";
+                AudioStatusText = Localization.S("Audio preview stopped.");
                 return;
             }
 
@@ -2356,7 +2377,7 @@ namespace SyncBox.ViewModels
             var cts = new CancellationTokenSource();
             _audioPreviewCancellation = cts;
             IsAudioPreview = true;
-            AudioStatusText = "Opening Windows audio endpoint...";
+            AudioStatusText = Localization.S("Opening Windows audio endpoint...");
             _audioPreviewLoop = Task.Run(() => RunAudioPreviewLoop(cts.Token), cts.Token);
         }
 
@@ -2667,19 +2688,19 @@ namespace SyncBox.ViewModels
         private void PersistSettings()
         {
             StatusText = _settingsService.TrySave(CaptureSettings())
-                ? "Settings saved."
-                : "Settings could not be saved.";
+                ? Localization.S("Settings saved.")
+                : Localization.S("Settings could not be saved.");
         }
 
         private void SaveSettings() => _settingsService.TrySave(CaptureSettings());
 
         private void Message(string text, bool isError = false)
         {
-            MessageText = text;
+            MessageText = Localization.S(text);
             HasError = isError;
             if (isError && !IsStreaming)
             {
-                StatusText = "Error";
+                StatusText = Localization.S("Error");
             }
         }
 
