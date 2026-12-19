@@ -179,7 +179,7 @@ namespace SyncBox.I18n
                 return id;
             }
 
-            return language == Localization.English ? entry.En : entry.Fa;
+            return language == Translator.English ? entry.En : entry.Fa;
         }
 
         public static IReadOnlyDictionary<string, (string En, string Fa)> All => Entries;

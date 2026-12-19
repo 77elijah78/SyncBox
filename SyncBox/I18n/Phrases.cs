@@ -73,7 +73,7 @@ namespace SyncBox.I18n
 
         public static string Translate(string english, string language)
         {
-            if (language != Localization.Persian || string.IsNullOrEmpty(english))
+            if (language != Translator.Persian || string.IsNullOrEmpty(english))
             {
                 return english;
             }

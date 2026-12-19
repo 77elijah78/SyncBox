@@ -16,7 +16,7 @@ namespace SyncBox
             // {loc:Loc ...} asks for its text while the window is being built. Persian is
             // the default for a fresh settings file.
             AppSettings settings = new SettingsService().Load();
-            Localization.SetLanguage(settings.Language);
+            Translator.SetLanguage(settings.Language);
 
             DispatcherUnhandledException += (_, args) => args.Handled = ReportFatal(args.Exception);
             AppDomain.CurrentDomain.UnhandledException += (_, args) =>

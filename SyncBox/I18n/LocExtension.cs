@@ -21,6 +21,6 @@ namespace SyncBox.I18n
         public string Key { get; set; } = string.Empty;
 
         public override object ProvideValue(IServiceProvider serviceProvider) =>
-            string.IsNullOrEmpty(Key) ? string.Empty : Localization.T(Key);
+            string.IsNullOrEmpty(Key) ? string.Empty : Translator.T(Key);
     }
 }

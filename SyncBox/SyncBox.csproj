@@ -27,4 +27,12 @@
     <PackageReference Include="Vortice.Direct3D11" Version="3.3.4" />
     <PackageReference Include="Vortice.DXGI" Version="3.3.4" />
   </ItemGroup>
+
+  <!-- A copy of the string tables from before they moved to SyncBox\I18n would declare the
+       SyncBox.Localization namespace again and turn every Translator call into a confusing
+       CS0234. Fail with an instruction instead. -->
+  <Target Name="RejectStaleLocalizationFolder" BeforeTargets="BeforeCompile"
+          Condition="Exists('$(MSBuildProjectDirectory)\Localization')">
+    <Error Text="SyncBox\Localization is a leftover from an older checkout and breaks the build. Delete that folder - the string tables live in SyncBox\I18n - and rebuild." />
+  </Target>
 </Project>

@@ -9,7 +9,7 @@ namespace SyncBox.Services
     public sealed class AppSettings
     {
         /// <summary>Interface language: "fa" (the default) or "en".</summary>
-        public string Language { get; set; } = Localization.Persian;
+        public string Language { get; set; } = Translator.Persian;
 
         public bool UseGpu { get; set; } = true;
 
@@ -80,7 +80,7 @@ namespace SyncBox.Services
 
         public AppSettings Sanitized()
         {
-            Language = Localization.Normalize(Language);
+            Language = Translator.Normalize(Language);
             HorizontalLedCount = LedLimits.Clamp(HorizontalLedCount);
             VerticalLedCount = LedLimits.Clamp(VerticalLedCount);
             BaudRate = LedLimits.FixedBaudRate;

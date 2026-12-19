@@ -17,7 +17,7 @@ namespace SyncBox
 
             // Persian reads right to left; WPF mirrors the whole layout, including the
             // sidebar, when the flow direction is flipped here.
-            FlowDirection = Localization.IsRightToLeft
+            FlowDirection = Translator.IsRightToLeft
                 ? System.Windows.FlowDirection.RightToLeft
                 : System.Windows.FlowDirection.LeftToRight;
 

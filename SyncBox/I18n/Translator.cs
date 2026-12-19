@@ -8,7 +8,7 @@ namespace SyncBox.I18n
     /// MainWindow.xaml is parsed, because every {loc:Loc ...} asks for its text while the
     /// window is being built.
     /// </summary>
-    public static class Localization
+    public static class Translator
     {
         public const string Persian = "fa";
 

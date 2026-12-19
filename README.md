@@ -35,7 +35,7 @@ sent clockwise starting at the top-left corner:
 The window is built once, when it loads, so every visible string is resolved at that
 moment:
 
-* `Localization` holds the current language (`fa` or `en`), `UiStrings` maps each XAML id to
+* `Translator` (in `SyncBox/I18n`) holds the current language (`fa` or `en`), `UiStrings` maps each XAML id to
   both languages and `Phrases` translates the sentences the view model produces at run
   time (status line, scan hints, audio status).
 * XAML asks for its text with the `{loc:Loc Lxxx}` markup extension, so the same window
