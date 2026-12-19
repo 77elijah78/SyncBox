@@ -1,7 +1,7 @@
 <Window x:Class="SyncBox.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:loc="clr-namespace:SyncBox.Localization"
+        xmlns:loc="clr-namespace:SyncBox.I18n"
         xmlns:local="clr-namespace:SyncBox"
         Title="Sync Box" Height="790" Width="1160" MinHeight="640" MinWidth="920"
         Background="#161832"

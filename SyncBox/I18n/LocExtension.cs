@@ -1,7 +1,7 @@
 using System;
 using System.Windows.Markup;
 
-namespace SyncBox.Localization
+namespace SyncBox.I18n
 {
     /// <summary>
     /// Looks a XAML string up in the current language: <c>Text="{loc:Loc L007}"</c>.

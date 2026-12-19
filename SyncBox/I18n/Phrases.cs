@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace SyncBox.Localization
+namespace SyncBox.I18n
 {
     /// <summary>
     /// Sentences the view model builds at run time (status line, audio status, network
@@ -78,7 +78,7 @@ namespace SyncBox.Localization
                 return english;
             }
 
-            if (Persian.TryGetValue(english, out string? exact))
+            if (Persian.TryGetValue(english, out string exact))
             {
                 return exact;
             }

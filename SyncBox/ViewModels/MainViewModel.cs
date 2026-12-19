@@ -11,7 +11,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using SyncBox.Localization;
+using SyncBox.I18n;
 using SyncBox.Services;
 
 namespace SyncBox.ViewModels

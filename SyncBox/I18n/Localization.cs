@@ -1,6 +1,6 @@
 using System;
 
-namespace SyncBox.Localization
+namespace SyncBox.I18n
 {
     /// <summary>
     /// The interface speaks Persian by default and English on request. The choice is

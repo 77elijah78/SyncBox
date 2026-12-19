@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Windows;
 using System.Windows.Threading;
-using SyncBox.Localization;
+using SyncBox.I18n;
 using SyncBox.Services;
 
 namespace SyncBox

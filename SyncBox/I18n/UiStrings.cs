@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace SyncBox.Localization
+namespace SyncBox.I18n
 {
     /// <summary>
     /// Every literal string of MainWindow.xaml, keyed by id. The XAML asks for the

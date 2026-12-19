@@ -1,5 +1,5 @@
 using System;
-using SyncBox.Localization;
+using SyncBox.I18n;
 using SyncBox.Services;
 using Xunit;
 

@@ -2,7 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
-using SyncBox.Localization;
+using SyncBox.I18n;
 using SyncBox.ViewModels;
 
 namespace SyncBox
@@ -17,7 +17,9 @@ namespace SyncBox
 
             // Persian reads right to left; WPF mirrors the whole layout, including the
             // sidebar, when the flow direction is flipped here.
-            FlowDirection = Localization.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+            FlowDirection = Localization.IsRightToLeft
+                ? System.Windows.FlowDirection.RightToLeft
+                : System.Windows.FlowDirection.LeftToRight;
 
             _viewModel = new MainViewModel();
             DataContext = _viewModel;
