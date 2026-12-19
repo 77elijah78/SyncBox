@@ -28,11 +28,16 @@
     <PackageReference Include="Vortice.DXGI" Version="3.3.4" />
   </ItemGroup>
 
-  <!-- A copy of the string tables from before they moved to SyncBox\I18n would declare the
-       SyncBox.Localization namespace again and turn every Translator call into a confusing
-       CS0234. Fail with an instruction instead. -->
-  <Target Name="RejectStaleLocalizationFolder" BeforeTargets="BeforeCompile"
-          Condition="Exists('$(MSBuildProjectDirectory)\Localization')">
-    <Error Text="SyncBox\Localization is a leftover from an older checkout and breaks the build. Delete that folder - the string tables live in SyncBox\I18n - and rebuild." />
-  </Target>
+  <!-- Older checkouts still carry SyncBox\Localization with the string tables that now live
+       in SyncBox\I18n. If that folder is left on disk it declares the SyncBox.Localization
+       namespace again and every Translator call would turn into a CS0234, so the leftovers are
+       kept out of the build instead of breaking it. Deleting the folder is still the tidier
+       fix; nothing here depends on it. -->
+  <ItemGroup>
+    <Compile Remove="Localization\**\*.cs" />
+    <Page Remove="Localization\**\*.xaml" />
+    <ApplicationDefinition Remove="Localization\**\*.xaml" />
+    <None Remove="Localization\**\*" />
+  </ItemGroup>
+
 </Project>
