@@ -2203,6 +2203,48 @@ namespace SyncBox.ViewModels
         [RelayCommand]
         private void SwitchConnectionType() => UseWifi = !UseWifi;
 
+        /// <summary>
+        /// Flashes the strip white and clears it again. This is the fastest way to see
+        /// whether the LED path itself works - over USB and over the Wi-Fi Telnet link -
+        /// without starting the screen capture.
+        /// </summary>
+        [RelayCommand]
+        private async Task TestLedsAsync()
+        {
+            if (!IsConnected)
+            {
+                Message("Connect to the controller first - USB Detect or the Wi-Fi find - then press Test LEDs.", isError: true);
+                return;
+            }
+
+            if (IsStreaming)
+            {
+                Message("The strip is already showing the capture. Stop syncing, then press Test LEDs.", isError: true);
+                return;
+            }
+
+            ISyncTransport? transport = _transport;
+            if (transport is null)
+            {
+                return;
+            }
+
+            int ledCount = TotalLedCount;
+            var pixels = new byte[ledCount * 3];
+            var frame = new byte[LedProtocol.FrameSize(ledCount)];
+
+            // Black, white, black: a blink that cannot be mistaken for capture output.
+            foreach (byte level in new byte[] { 0, 200, 0 })
+            {
+                pixels.AsSpan().Fill(level);
+                LedProtocol.WriteFrame(frame, LedFrameKind.Pixels, ledCount, pixels);
+                transport.Send(frame);
+                await Task.Delay(350);
+            }
+
+            Message($"Test pattern sent to {transport.Name}: {ledCount} LEDs flashed white and cleared.");
+        }
+
         [RelayCommand]
         private void ApplyControls()
         {

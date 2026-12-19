@@ -224,8 +224,9 @@ instant **Frost Light / Midnight Dark** theme switch (`IsDarkTheme` in `settings
 * **Home** — Hero sync launcher, four interactive status cards (`Connection Status`,
   `Connection Type`, `Device IP` / `Serial Port`, `LED Mode`), `Sync Controls`
   (`Brightness`, `Speed`, `Color Mode`, `Apply`, `Reset`), a 28-bar glowing neon
-  `Preview` monitor with floor reflections, and `Quick Actions` (`Test LEDs`,
-  `Calibrate`, `Settings`).
+  `Preview` monitor with floor reflections, and `Quick Actions` (`Test LEDs` flashes the
+  strip white and clears it again through whichever transport is connected - so the LED
+  path is checked without starting the capture - plus `Calibrate` and `Settings`).
 * **Device** — USB serial / Wi-Fi Telnet (TCP 23) transport selection, controller discovery
   (automatic find + connect in Wi-Fi mode, no baud rate involved), connection & streaming
   controls, perimeter LED counts, and live LED ring preview.

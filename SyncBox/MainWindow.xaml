@@ -520,8 +520,8 @@
 
                                             <UniformGrid Columns="3">
                                                 <Button Height="42" Margin="0,0,5,0" Padding="8,6"
-                                                        Command="{Binding ToggleAudioPreviewCommand}"
-                                                        ToolTip="Preview live audio spectrum and LED output.">
+                                                        Command="{Binding TestLedsCommand}"
+                                                        ToolTip="Flash the strip white and clear it again - proves the LED path works over USB or Wi-Fi.">
                                                     <StackPanel Orientation="Horizontal">
                                                         <TextBlock Text="&#x25B7;" FontSize="12.5" VerticalAlignment="Center"
                                                                    Foreground="{DynamicResource SyncTextBrush}" />
@@ -1346,7 +1346,7 @@
                                                    TextWrapping="Wrap" Margin="0,2,0,10" />
                                         <TextBlock Text="Nothing lights up" FontWeight="SemiBold" FontSize="12"
                                                    Foreground="{DynamicResource SyncTextBrush}" />
-                                        <TextBlock Text="Verify Horizontal and Vertical LED counts in Device match your strip, and raise Brightness on Home."
+                                        <TextBlock Text="Press Test LEDs on Home: the strip should flash white and clear again. If it stays dark, check that Horizontal and Vertical LED counts in Device match your strip, and raise Brightness on Home."
                                                    FontSize="11.5" Foreground="{DynamicResource SyncFaintBrush}"
                                                    TextWrapping="Wrap" />
                                     </StackPanel>
