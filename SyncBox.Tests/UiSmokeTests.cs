@@ -56,9 +56,20 @@ namespace SyncBox.Tests
                     {
                         failures.Add("No TabControl was found in the visual tree.");
                     }
-                    else if (tabs.Items.Count != 4)
+                    else if (tabs.Items.Count != 5)
                     {
-                        failures.Add($"Expected 4 tabs (dashboard, tuning, LEDs, guide), found {tabs.Items.Count}.");
+                        failures.Add($"Expected 5 sidebar tabs (Home, Device, Equalizer, Settings, About), found {tabs.Items.Count}.");
+                    }
+                    else
+                    {
+                        for (int tabIndex = 0; tabIndex < tabs.Items.Count; tabIndex++)
+                        {
+                            tabs.SelectedIndex = tabIndex;
+                            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+                        }
+
+                        tabs.SelectedIndex = 0;
+                        Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
                     }
 
                     if (FindDescendant<ScrollBar>(window) is null)
@@ -108,6 +119,29 @@ namespace SyncBox.Tests
                         failures.Add("The Wi-Fi password box is missing from the interface card.");
                     }
 
+                    if (window.FindName("AudioPreviewButton") is not Button audioPreviewButton)
+                    {
+                        failures.Add("The Audio preview button is missing from the equalizer tab.");
+                    }
+                    else if (audioPreviewButton.Command is null)
+                    {
+                        failures.Add("The Audio preview button is not bound to a command.");
+                    }
+
+                    if (window.FindName("ResetEqualizerButton") is not Button resetEqButton)
+                    {
+                        failures.Add("The Reset EQ button is missing from the equalizer tab.");
+                    }
+                    else if (resetEqButton.Command is null)
+                    {
+                        failures.Add("The Reset EQ button is not bound to a command.");
+                    }
+
+                    if (window.FindName("EqualizerPresetCombo") is not ComboBox)
+                    {
+                        failures.Add("The Equalizer preset selector is missing from the equalizer tab.");
+                    }
+
                     if (window.DataContext is not MainViewModel viewModel)
                     {
                         failures.Add("The data context is not a MainViewModel.");
@@ -148,6 +182,32 @@ namespace SyncBox.Tests
                         Check(viewModel.NetworkStatusText.Length > 0, "The network status line has no text.", failures);
                         Check(viewModel.SelectedLanDevice is null || viewModel.LanDevices.Contains(viewModel.SelectedLanDevice!), "The selected network device is not in the discovered list.", failures);
                         Check(viewModel.SelectedWifiNetwork is null || viewModel.AvailableWifiNetworks.Contains(viewModel.SelectedWifiNetwork!), "The selected Wi-Fi network is not in the scanned list.", failures);
+
+                        Check(viewModel.EqualizerBands.Count == Services.AudioEqualizer.BandCount, "Equalizer band count does not match the 10-band specification.", failures);
+                        viewModel.AudioSensitivity = 50.0;
+                        viewModel.AudioNoiseGate = -3.0;
+                        viewModel.AudioSmoothing = 9.0;
+                        Check(viewModel.AudioSensitivity == 4.0, "AudioSensitivity was not clamped.", failures);
+                        Check(viewModel.AudioNoiseGate == 0.0, "AudioNoiseGate was not clamped.", failures);
+                        Check(viewModel.AudioSmoothing == 0.95, "AudioSmoothing was not clamped.", failures);
+
+                        viewModel.SelectedEqualizerPreset = "Bass Boost";
+                        Check(viewModel.EqualizerBands[0].GainDb == 9.0, "Selecting Bass Boost did not apply its 32 Hz gain.", failures);
+                        viewModel.EqualizerBands[0].GainDb = -99.0;
+                        Check(viewModel.EqualizerBands[0].GainDb == -12.0, "Band GainDb was not clamped to -12 dB.", failures);
+                        Check(viewModel.SelectedEqualizerPreset == Services.EqualizerPresets.CustomName, "Adjusting a band manually did not switch the preset to Custom.", failures);
+                        viewModel.ResetEqualizerCommand.Execute(null);
+                        Check(viewModel.SelectedEqualizerPreset == Services.EqualizerPresets.FlatName, "ResetEqualizer did not restore the Flat preset.", failures);
+                        Check(viewModel.EqualizerBands[0].GainDb == 0.0, "ResetEqualizer did not zero the band gains.", failures);
+
+                        Check(viewModel.VisualizerPreviewBars.Count == MainViewModel.VisualizerBarCount, "Home preview visualizer bar count did not match.", failures);
+                        viewModel.SpeedPercent = 80;
+                        Check(viewModel.SpeedPercentText == "80%", "SpeedPercentText did not reflect 80%.", failures);
+                        bool wasMusic = viewModel.UseMusicMode;
+                        viewModel.CycleLedModeCommand.Execute(null);
+                        Check(viewModel.UseMusicMode != wasMusic, "CycleLedModeCommand did not toggle UseMusicMode.", failures);
+                        viewModel.IsDarkTheme = true;
+                        viewModel.IsDarkTheme = false;
 
                         viewModel.Dispose();
                     }

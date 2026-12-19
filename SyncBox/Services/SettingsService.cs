@@ -2,11 +2,15 @@ using System;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using SyncBox.Localization;
 
 namespace SyncBox.Services
 {
     public sealed class AppSettings
     {
+        /// <summary>Interface language: "fa" (the default) or "en".</summary>
+        public string Language { get; set; } = Localization.Persian;
+
         public bool UseGpu { get; set; } = true;
 
         public bool UseWifi { get; set; }
@@ -21,6 +25,9 @@ namespace SyncBox.Services
 
         public bool AutoFindOnNetwork { get; set; } = true;
 
+        /// <summary>Connect on its own as soon as the controller answers over Wi-Fi.</summary>
+        public bool AutoConnectController { get; set; } = true;
+
         public string WifiPassword { get; set; } = string.Empty;
 
         public int HorizontalLedCount { get; set; } = 19;
@@ -34,7 +41,8 @@ namespace SyncBox.Services
 
         public string IpAddress { get; set; } = "192.168.4.1";
 
-        public int Port { get; set; } = 1234;
+        /// <summary>Telnet port the Wi-Fi link uses; the firmware listens on 23.</summary>
+        public int Port { get; set; } = TcpDiscovery.DefaultPort;
 
         public double Brightness { get; set; } = 0.85;
 
@@ -50,12 +58,40 @@ namespace SyncBox.Services
 
         public int TargetFps { get; set; } = 60;
 
+        public bool UseMusicMode { get; set; }
+
+        public bool UseMicrophone { get; set; }
+
+        public bool IsDarkTheme { get; set; }
+
+        public EqualizerVisualMode EqualizerMode { get; set; } = EqualizerVisualMode.SpectrumBars;
+
+        public EqualizerPalette EqualizerPalette { get; set; } = EqualizerPalette.Neon;
+
+        public string EqualizerPreset { get; set; } = EqualizerPresets.FlatName;
+
+        public double AudioSensitivity { get; set; } = 1.2;
+
+        public double AudioNoiseGate { get; set; } = 0.03;
+
+        public double AudioSmoothing { get; set; } = 0.65;
+
+        public double[] EqualizerBandGains { get; set; } = new double[AudioEqualizer.BandCount];
+
         public AppSettings Sanitized()
         {
+            Language = Localization.Normalize(Language);
             HorizontalLedCount = LedLimits.Clamp(HorizontalLedCount);
             VerticalLedCount = LedLimits.Clamp(VerticalLedCount);
             BaudRate = LedLimits.FixedBaudRate;
-            Port = LedLimits.IsValidPort(Port) ? Port : 1234;
+            // 1234 was the old UDP default; the controller speaks Telnet on port 23, so a
+            // settings file from that version is migrated instead of failing to connect.
+            if (Port == 1234)
+            {
+                Port = TcpDiscovery.DefaultPort;
+            }
+
+            Port = LedLimits.IsValidPort(Port) ? Port : TcpDiscovery.DefaultPort;
             Brightness = Math.Clamp(Brightness, 0.0, 1.0);
             Gamma = Math.Clamp(Gamma, 0.2, 5.0);
             Saturation = Math.Clamp(Saturation, 0.0, 3.0);
@@ -69,6 +105,54 @@ namespace SyncBox.Services
             if (WifiPassword.Length > 128)
             {
                 WifiPassword = WifiPassword[..128];
+            }
+
+            if (!Enum.IsDefined(typeof(EqualizerVisualMode), EqualizerMode))
+            {
+                EqualizerMode = EqualizerVisualMode.SpectrumBars;
+            }
+
+            if (!Enum.IsDefined(typeof(EqualizerPalette), EqualizerPalette))
+            {
+                EqualizerPalette = EqualizerPalette.Neon;
+            }
+
+            AudioSensitivity = double.IsFinite(AudioSensitivity) ? Math.Clamp(AudioSensitivity, 0.2, 4.0) : 1.2;
+            AudioNoiseGate = double.IsFinite(AudioNoiseGate) ? Math.Clamp(AudioNoiseGate, 0.0, 0.25) : 0.03;
+            AudioSmoothing = double.IsFinite(AudioSmoothing) ? Math.Clamp(AudioSmoothing, 0.0, 0.95) : 0.65;
+
+            var normalizedBands = new double[AudioEqualizer.BandCount];
+            if (EqualizerBandGains is not null)
+            {
+                int copyCount = Math.Min(AudioEqualizer.BandCount, EqualizerBandGains.Length);
+                for (int i = 0; i < copyCount; i++)
+                {
+                    double gain = EqualizerBandGains[i];
+                    normalizedBands[i] = double.IsFinite(gain)
+                        ? Math.Clamp(gain, EqualizerSettings.MinGainDb, EqualizerSettings.MaxGainDb)
+                        : 0.0;
+                }
+            }
+
+            EqualizerBandGains = normalizedBands;
+
+            string preset = (EqualizerPreset ?? string.Empty).Trim();
+            if (EqualizerPresets.TryGetGains(preset, out _))
+            {
+                foreach (EqualizerPresetDefinition def in EqualizerPresets.BuiltIn)
+                {
+                    if (string.Equals(def.Name, preset, StringComparison.OrdinalIgnoreCase))
+                    {
+                        preset = def.Name;
+                        break;
+                    }
+                }
+
+                EqualizerPreset = preset;
+            }
+            else
+            {
+                EqualizerPreset = EqualizerPresets.CustomName;
             }
 
             return this;

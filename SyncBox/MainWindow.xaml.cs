@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using SyncBox.Localization;
 using SyncBox.ViewModels;
 
 namespace SyncBox
@@ -13,9 +14,15 @@ namespace SyncBox
         public MainWindow()
         {
             InitializeComponent();
+
+            // Persian reads right to left; WPF mirrors the whole layout, including the
+            // sidebar, when the flow direction is flipped here.
+            FlowDirection = Localization.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+
             _viewModel = new MainViewModel();
             DataContext = _viewModel;
             WifiPasswordBox.Password = _viewModel.WifiPassword;
+            StateChanged += OnWindowStateChanged;
             FitToWorkArea();
         }
 
@@ -27,10 +34,27 @@ namespace SyncBox
 
         protected override void OnClosing(CancelEventArgs e)
         {
+            StateChanged -= OnWindowStateChanged;
             _viewModel?.Dispose();
             _viewModel = null;
             base.OnClosing(e);
         }
+
+        private void OnWindowStateChanged(object? sender, EventArgs e)
+        {
+            RootChromeBorder.Padding = WindowState == WindowState.Maximized
+                ? new Thickness(6)
+                : new Thickness(0);
+        }
+
+        private void OnMinimizeClick(object sender, RoutedEventArgs e) =>
+            WindowState = WindowState.Minimized;
+
+        private void OnMaximizeRestoreClick(object sender, RoutedEventArgs e) =>
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+        private void OnCloseClick(object sender, RoutedEventArgs e) =>
+            Close();
 
         private void OnWifiPasswordChanged(object sender, RoutedEventArgs e)
         {

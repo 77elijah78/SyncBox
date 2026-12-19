@@ -1,7 +1,10 @@
 # SyncBox
 
-Windows desktop app that captures the screen (or a single window) and streams the
-perimeter of that image to an addressable LED strip over USB serial or Wi-Fi UDP.
+Windows desktop app that captures the screen, an application window, or live system audio
+and streams synchronized colours to an addressable LED strip over USB serial or the
+firmware's Wi-Fi **Telnet** link on TCP port 23. The interface is written for Persian
+speakers first: **Persian is the default language** and the layout opens right to left,
+with English one switch away.
 
 ## Build and run
 
@@ -26,6 +29,31 @@ sent clockwise starting at the top-left corner:
 | `H .. H+V` | right | top to bottom |
 | `H+V .. 2H+V` | bottom | right to left |
 | `2H+V .. 2H+2V` | left | bottom to top |
+
+## Language (Persian by default)
+
+The window is built once, when it loads, so every visible string is resolved at that
+moment:
+
+* `Localization` holds the current language (`fa` or `en`), `UiStrings` maps each XAML id to
+  both languages and `Phrases` translates the sentences the view model produces at run
+  time (status line, scan hints, audio status).
+* XAML asks for its text with the `{loc:Loc Lxxx}` markup extension, so the same window
+  markup serves both languages instead of two XAML files.
+* `settings.json` stores the choice as `"language": "fa"` / `"en"`; a missing, empty or
+  unknown value falls back to Persian. Switch it in **Settings → LANGUAGE** and the window
+  comes back in that language on the next start.
+* Persian also flips `FlowDirection` to `RightToLeft`, so the sidebar moves to the right
+  and every card mirrors with it.
+
+## LED installation (About tab)
+
+The **About** tab carries a five-step *LED INSTALLATION* card that covers the wiring the
+firmware cannot check for you: a separate 5 V / 12 V supply and a **common ground**, a
+3.3 V to 5 V level shifter with a 330-470 ohm resistor on `DIN` and a 1000 uF capacitor,
+the direction of the strip's arrows (`DIN` at the first pixel, `DOUT` of the last one
+unused, power injected every 5 m or 300 LEDs), matching `2 x (H + V)` in Device, and
+proving the result with **Test LEDs**.
 
 ## Device discovery (USB serial)
 
@@ -55,22 +83,30 @@ merged so the list looks like the router's own client table:
    timeout. A router that answers ARP for the whole subnet (proxy ARP, common on guest and
    mobile networks) cannot fake this: only a powered device answers its own ping.
 2. **The ARP table**, which supplies the MAC address of every device this PC has talked
-   to. One `AF 05 D1` datagram is sent to every address plus a broadcast copy so the table
-   fills in for hosts that were never contacted. A MAC used by many addresses belongs to
+   to. A few datagrams are sent to every address plus a broadcast copy so the table fills
+   in for hosts that were never contacted. A MAC used by many addresses belongs to
    the router, not to a device, and is dropped — that is what used to turn a /24 into 255
    fake rows.
 3. **mDNS, SSDP and NetBIOS**, asked in parallel for 900 ms, which turn an address into a
    name (`Living Room TV`, `DESKTOP-ABC`, `SyncBox-D4F1`) and also reach devices a router
    hides behind proxy ARP. UPnP devices are asked for their `friendlyName`.
 
+4. **The Telnet status question.** TCP has no broadcast, so the addresses from steps 1-3
+   are asked `AF 05 D1` on **TCP port 23**, which is where the firmware serves Telnet.
+   Only hosts that could be the controller are asked - Espressif hardware, a name that
+   already looks like the SyncBox, or an address that answered the handshake burst - so a
+   scan never opens a socket to every device on the network. A `Sync Box V1.0` answer
+   names the row and scores it 100; an open port 23 with a custom banner scores 60 and
+   stays a candidate instead of a claim.
+
 An address is listed when it is the gateway (*Router*), this PC, answered a ping or one of
 the name questions, or has its own MAC address. A device without a name is still listed —
 that is what a phone with a randomised MAC looks like — with its MAC in place of a name.
 Addresses that exist only because the router answered ARP for them are dropped.
 
-Scoring for the controller: handshake **100**, any answer on the LED port **92**, host name
-`SyncBox`/`Sync-Box-V1` style **85-95** (same matching rules as the serial path), open LED
-port **60**, Espressif MAC **55**, anything else **10**. Devices at or above **80** are
+Scoring for the controller: `Sync Box` banner **100**, any other answer on the Telnet port
+**92**, host name `SyncBox`/`Sync-Box-V1` style **85-95** (same matching rules as the
+serial path), open port 23 **60**, Espressif MAC **55**, anything else **10**. Devices at or above **80** are
 picked automatically. Choosing a row fills *Controller IP*; *Scan* runs the same lookup
 without connecting. DNS lookups run in parallel with a 200 ms timeout and a 2.5 s budget,
 so a scan finishes in about two seconds.
@@ -79,12 +115,53 @@ If the list is much shorter than the router's client list, the wireless network 
 probably isolating clients (AP isolation or a guest network): those devices cannot reach
 each other, so only the router is visible.
 
+## Automatic Wi-Fi connect (the Wi-Fi twin of USB Detect)
+
+Wi-Fi mode needs no address, port or baud rate typed by hand. The firmware exposes a
+**Telnet server on TCP port 23** that answers the same `AF 05 D1` status question as the
+serial port with `Sync Box V1.0` - verified on both transports - so a banner reply is the
+only thing the app accepts as "the controller is here". Switching the interface to
+*WI-FI / TELNET* (or starting the app in that mode) runs the search in three
+cheapest-first stages:
+
+1. **the address used last time** - a DHCP lease usually survives a restart, so this is
+   answered in well under a second;
+2. **the network sweep** described above. Its address list supplies the candidates, and
+   every row that could be the controller - an open TCP 23 port first, then Espressif
+   hardware and SyncBox-style names - is asked the status question **in parallel**. The
+   controller is therefore identified by its own `Sync Box V1.0` banner rather than
+   guessed from a name, and an unrelated ESP device is never picked;
+3. **the controller's own access point**, joined only on a manual *CONNECT*, because
+   joining a network changes how this PC is connected.
+
+Connecting opens the Telnet socket and repeats the status question on the streaming socket
+itself, then sends one dim-white frame: if the status line reports the banner, the LED path
+is proven, not just the socket. The same `AA 55` frames the USB path uses are then written
+to that socket - Telnet carries a byte stream, so the wire format is byte-for-byte
+identical.
+
+**Port 23 is the only port used.** The *TELNET PORT* field defaults to 23 and exists only
+for a firmware that was changed; the old `1234`/`4210`/... candidate list and the full
+1-65535 sweep are gone, and a settings file from a UDP build is migrated to 23 on load.
+
+With *Connect automatically when it is found* ticked (`AutoConnectController`, on by
+default) the link opens as soon as a stage identifies the controller; the *Scan* and
+*Detect* buttons stay available for a manual retry. A banner reply marks the connection
+`(verified)` in the status tooltip, while an address that accepted the socket but stayed
+silent keeps `(unverified)`.
+
+There is **no baud rate in Wi-Fi mode**: TCP is a network socket, so nothing is clamped to
+1,000,000 and frames are limited only by the network. The interface shows this next to the
+USB / Wi-Fi switch (`Wi-Fi / Telnet (TCP 23) · no baud rate`), and the serial rate is only
+ever applied to `SerialTransport`.
+
 ## Wi-Fi access point discovery (fallback)
 
 Some controllers create their own access point instead of joining the router. The
 *Wi-Fi networks in range* list shows **every** SSID Windows can see, with the names built
 from `SyncBox` sorted to the top, so the names are never hidden. *Scan* refreshes the
-list without connecting, and switching the interface to *WI-FI / UDP* scans at startup.
+list without connecting, and switching the interface to *WI-FI / TELNET* searches for the
+controller (and connects, when *Connect automatically* is on) at startup.
 
 Joining is only a fallback: on connect SyncBox looks for the controller on the router
 first, and only when that turns up nothing does it join the selected network (or the
@@ -124,8 +201,10 @@ Every frame is a fixed-overhead envelope followed by RGB triplets, in LED order.
 
 Frame size is `5 + 3 * count + 1` bytes; the running total is shown in the LEDS tab.
 
-An optional ACK mode is available. When enabled the app waits up to 12 ms after each
-pixel frame and disables itself after eight consecutive misses.
+An optional ACK mode is available. When enabled the app waits up to 12 ms (60 ms over
+Wi-Fi, where round trips are longer) after each pixel frame and disables itself after eight
+consecutive misses. Over Telnet the same letter/frame replies are read from the streaming
+socket in the background, so ACK mode is **not** switched off when Wi-Fi is selected.
 
 The controller can answer in either of two ways:
 
@@ -137,7 +216,7 @@ The controller can answer in either of two ways:
 Lowercase `o` (`6F`) is accepted as well. The letter is looked for directly in the bytes
 received from the device, which is safe because the controller never sends pixels back;
 binary frames are still parsed by the same reader as before. ACK mode costs frame rate,
-so it is off by default and unavailable over UDP.
+so it is off by default.
 
 The frame rate limit (60 FPS by default, 0 for unlimited) is always applied, so the
 capture loop never floods the link or pegs a core when no ACK is used.
@@ -163,12 +242,51 @@ Both backends run the same sampler, which clamps every sample coordinate into th
 captured surface, so an off-screen or destroyed target window degrades to full-desktop
 capture instead of reading out of bounds.
 
-## Guide tab
+## Dashboard & navigation
 
-The fourth tab is a short built-in guide: a five-step quick start (power, interface,
-detect/scan, connect, start), a "good to know" list (fixed baud rate, discovery rules, LED
-layout, ACK behaviour, settings persistence) and the three most common fixes (port busy,
-controller missing from Wi-Fi, nothing lights up).
+SyncBox uses a landscape split-shell interface with a left navigation rail (`Home`,
+`Device`, `Equalizer`, `Settings`, `About`), a live controller summary card, and an
+instant **Frost Light / Midnight Dark** theme switch (`IsDarkTheme` in `settings.json`):
+
+* **Home** — Hero sync launcher, four interactive status cards (`Connection Status`,
+  `Connection Type`, `Device IP` / `Serial Port`, `LED Mode`), `Sync Controls`
+  (`Brightness`, `Speed`, `Color Mode`, `Apply`, `Reset`), a 28-bar glowing neon
+  `Preview` monitor with floor reflections, and `Quick Actions` (`Test LEDs` flashes the
+  strip white and clears it again through whichever transport is connected - so the LED
+  path is checked without starting the capture - plus `Calibrate` and `Settings`).
+* **Device** — USB serial / Wi-Fi Telnet (TCP 23) transport selection, controller discovery
+  (automatic find + connect in Wi-Fi mode, no baud rate involved), connection & streaming
+  controls, perimeter LED counts, and live LED ring preview.
+* **Equalizer** — Real-time 10-band spectrum analyzer, graphic equalizer presets and dB
+  faders, input source (`System audio` / `Microphone`), LED visual modes, palettes, and
+  audio dynamics.
+* **Settings** — Capture engine (`GPU / DXGI` or `CPU / GDI`), desktop/window target,
+  cinematic letterbox bar detection, frame-rate limit, ACK handshaking, and sRGB colour
+  pipeline tuning.
+* **About** — Quick-start steps, hardware protocol notes, and common troubleshooting tips.
+
+## Music equalizer
+
+Click the **LED Mode** card on **Home** or open **Equalizer** in the left sidebar to
+drive the LED ring from sound instead of (or alongside) screen pixels:
+
+* **Audio capture (WASAPI)** captures either default system playback via shared-mode
+  loopback (`System audio`) or the default recording endpoint (`Microphone`), with no
+  extra drivers or virtual cables. When playback pauses and Windows stops delivering
+  loopback packets, silence frames are fed automatically so the spectrum and LEDs decay
+  cleanly to black.
+* **10-band graphic equalizer** runs a 2048-point Hann-windowed FFT split into ten ISO
+  octave bands (`32 Hz` to `16 kHz`), each with a `-12 dB .. +12 dB` fader, peak-hold
+  spectrum meter and presets (`Flat`, `Bass Boost`, `Electronic`, `Rock`, `Vocal`,
+  `Treble Boost`, `V-Shape`, plus `Custom`).
+* **LED visual modes** map the equalized spectrum onto the `2 * (H + V)` perimeter ring
+  symmetrically from bottom-centre up both sides to top-centre:
+  * *Spectrum bars* — mirrored VU climb with sub-LED smoothing and a floating peak cap;
+  * *Frequency ring* — ten perimeter frequency zones from sub-bass at the bottom to air at the top;
+  * *Bass pulse* — centre-out bass shockwave with mid ripples and high-frequency sparkle;
+  * *Screen + audio* — captured screen perimeter colours modulated by equalized band energy and bass punch.
+* **Live preview** tests audio capture, the 10-band spectrum analyzer and the LED ring
+  preview inside the app even before a hardware controller is connected.
 
 ## Settings
 
@@ -176,5 +294,6 @@ Stored as JSON at `%LOCALAPPDATA%\SyncBox\settings.json` and saved on connect,
 disconnect and window close. Values are clamped on load, so a hand-edited or corrupt
 file cannot produce an invalid frame size. The optional Wi-Fi password is part of that
 file and is stored in plain text, so treat the file as sensitive. Network discovery is
-controlled by `AutoFindOnNetwork`, and the access-point fallback by
-`AutoDetectWifi`. `BaudRate` is always rewritten to 1,000,000 on load and save.
+controlled by `AutoFindOnNetwork`, the automatic connect by `AutoConnectController`, and
+the access-point fallback by `AutoDetectWifi`. `BaudRate` is always rewritten to 1,000,000
+on load and save and is only used by the serial transport; the Wi-Fi path never reads it.

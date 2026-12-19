@@ -145,7 +145,8 @@ namespace SyncBox.Services
         private const int ArpSettleMs = 600;
         private const int ReplyWindowMs = 400;
         private const int ResolveTimeoutMs = 200;
-        private const int TcpProbeTimeoutMs = 300;
+        /// <summary>Budget for asking one LAN address the Telnet status question.</summary>
+        private static readonly TimeSpan TelnetProbeTimeout = TimeSpan.FromMilliseconds(900);
         private const int ProbeConcurrency = 48;
         private const int IdentifyBudgetMs = 2500;
         private const int MaxResolvedHosts = 512;
@@ -899,18 +900,41 @@ namespace SyncBox.Services
                             hostName = "Router";
                         }
 
-                        // The handshake was already aimed at every address, so a silent
-                        // host is silent; only Espressif hardware is worth a port probe.
+                        // TCP has no broadcast question, so the firmware's Telnet server is
+                        // asked directly. Only hosts that could be the controller are
+                        // probed - Espressif hardware, a name that already looks like the
+                        // SyncBox, or an address that answered the serial-style handshake
+                        // burst - so one scan never opens a socket to every device.
+                        string? handshake = candidate.Handshake;
+                        bool controllerAnswered = candidate.ControllerAnswered;
                         bool portOpen = false;
-                        if (candidate.Handshake is null &&
-                            !candidate.ControllerAnswered &&
-                            candidate.MacAddress is not null &&
-                            port > 0 &&
-                            IsEspressifOui(candidate.MacAddress))
+
+                        bool plausible = handshake is not null ||
+                            controllerAnswered ||
+                            IsEspressifOui(candidate.MacAddress) ||
+                            ScoreDevice(hostName, candidate.MacAddress, null, false, candidate.Service) >= 40;
+
+                        if (port > 0 && plausible && !controllerAnswered)
                         {
                             try
                             {
-                                portOpen = await ProbeTcpAsync(candidate.Address, port, identifyToken).ConfigureAwait(false);
+                                HandshakeProbe probe = await TcpDiscovery
+                                    .ProbeAsync(candidate.Address, port, TelnetProbeTimeout, identifyToken)
+                                    .ConfigureAwait(false);
+
+                                if (probe.FirmwareVersion is not null)
+                                {
+                                    handshake = probe.FirmwareVersion;
+                                    controllerAnswered = true;
+                                    portOpen = true;
+                                }
+                                else if (probe.Answered)
+                                {
+                                    // A Telnet server that is not the firmware: it could
+                                    // still be the controller with a custom banner, so it
+                                    // stays a candidate instead of a claim.
+                                    portOpen = true;
+                                }
                             }
                             catch (Exception)
                             {
@@ -922,11 +946,11 @@ namespace SyncBox.Services
                             hostName,
                             candidate.MacAddress,
                             VendorFor(candidate.MacAddress),
-                            candidate.Handshake,
+                            handshake,
                             portOpen,
                             candidate.Service,
                             candidate.Responded,
-                            candidate.ControllerAnswered,
+                            controllerAnswered,
                             candidate.IsGateway,
                             candidate.IsLocalMachine);
 
@@ -991,39 +1015,6 @@ namespace SyncBox.Services
             catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
             {
                 return null;
-            }
-        }
-
-        private static async Task<bool> ProbeTcpAsync(IPAddress address, int port, CancellationToken token)
-        {
-            using var client = new TcpClient();
-            try
-            {
-                // TcpClient.ConnectAsync(..., CancellationToken) returns ValueTask, not
-                // Task, so it has to be converted before it can race the timeout.
-                Task connect = client.ConnectAsync(address, port, token).AsTask();
-                Task finished = await Task
-                    .WhenAny(connect, Task.Delay(TcpProbeTimeoutMs, token))
-                    .ConfigureAwait(false);
-
-                if (finished != connect)
-                {
-                    // The timeout won the race: observe the connect task so its eventual
-                    // failure is not left unobserved when the client is disposed.
-                    _ = connect.ContinueWith(
-                        task => _ = task.Exception,
-                        CancellationToken.None,
-                        TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-                        TaskScheduler.Default);
-                    return false;
-                }
-
-                await connect.ConfigureAwait(false);
-                return client.Connected;
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
-            {
-                return false;
             }
         }
 
