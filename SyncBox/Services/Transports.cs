@@ -219,7 +219,7 @@ namespace SyncBox.Services
         private readonly string _address;
         private readonly int _port;
         private readonly LedFrameReader _reader = new();
-        private TcpClient? _client;
+        private Socket? _socket;
         private NetworkStream? _stream;
         private Thread? _receiver;
         private volatile bool _running;
@@ -240,7 +240,7 @@ namespace SyncBox.Services
 
         public string Name => $"Telnet {_address}:{_port}";
 
-        public bool IsOpen => _client is { Connected: true } && _stream is not null;
+        public bool IsOpen => _socket is { Connected: true } && _stream is not null;
 
         public string? LastError { get; private set; }
 
@@ -278,31 +278,46 @@ namespace SyncBox.Services
                 throw new ArgumentOutOfRangeException(nameof(_port));
             }
 
+            // A raw socket with BeginConnect/EndConnect: the connect budget is explicit and
+            // nothing depends on a Task-based API that changed shape between runtimes.
+            Socket? socket = null;
             try
             {
-                var client = new TcpClient(AddressFamily.InterNetwork) { NoDelay = true };
-                Task connect = client.ConnectAsync(address, _port);
-                if (!connect.Wait(ConnectTimeoutMs))
+                socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp)
                 {
-                    client.Dispose();
+                    NoDelay = true
+                };
+
+                IAsyncResult pending = socket.BeginConnect(address, _port, null, null);
+                if (!pending.AsyncWaitHandle.WaitOne(ConnectTimeoutMs))
+                {
+                    socket.Close();
                     LastError = $"No Telnet service answered on {_address}:{_port} within {ConnectTimeoutMs / 1000} s.";
                     throw new InvalidOperationException(LastError);
                 }
 
-                NetworkStream stream = client.GetStream();
-                stream.ReadTimeout = IdleReadTimeoutMs;
-                stream.WriteTimeout = 500;
+                socket.EndConnect(pending);
 
-                _client = client;
+                var stream = new NetworkStream(socket, ownsSocket: true)
+                {
+                    ReadTimeout = IdleReadTimeoutMs,
+                    WriteTimeout = 500
+                };
+
+                _socket = socket;
                 _stream = stream;
+                socket = null;
                 LastError = null;
             }
-            catch (Exception ex) when (
-                ex is SocketException or AggregateException or IOException or ObjectDisposedException)
+            catch (Exception ex) when (ex is SocketException or IOException or ObjectDisposedException)
             {
                 Close();
                 LastError = $"Could not open {_address}:{_port}: {ex.Message}";
                 throw new InvalidOperationException(LastError, ex);
+            }
+            finally
+            {
+                socket?.Dispose();
             }
         }
 
@@ -490,9 +505,9 @@ namespace SyncBox.Services
             _receiver = null;
 
             NetworkStream? stream = _stream;
-            TcpClient? client = _client;
+            Socket? socket = _socket;
             _stream = null;
-            _client = null;
+            _socket = null;
 
             try
             {
@@ -504,7 +519,7 @@ namespace SyncBox.Services
 
             try
             {
-                client?.Dispose();
+                socket?.Dispose();
             }
             catch (Exception ex) when (ex is IOException or ObjectDisposedException)
             {

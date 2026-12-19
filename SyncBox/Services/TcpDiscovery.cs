@@ -78,15 +78,21 @@ namespace SyncBox.Services
             }
 
             int connectBudgetMs = (int)Math.Clamp(timeout.TotalMilliseconds * 0.6, 150, 3000);
-            TcpClient? client = null;
+            Socket? socket = null;
             try
             {
-                client = new TcpClient(AddressFamily.InterNetwork) { NoDelay = true };
-                Task connect = client.ConnectAsync(address, port);
-                if (!connect.Wait(connectBudgetMs))
+                socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp)
+                {
+                    NoDelay = true
+                };
+
+                IAsyncResult pending = socket.BeginConnect(address, port, null, null);
+                if (!pending.AsyncWaitHandle.WaitOne(connectBudgetMs))
                 {
                     return HandshakeProbe.Silent;
                 }
+
+                socket.EndConnect(pending);
 
                 // Respect the caller's budget: a scan probing many rows must not pay the
                 // full reply window on every silent Telnet server.
@@ -95,7 +101,7 @@ namespace SyncBox.Services
                     100,
                     3000);
 
-                using NetworkStream stream = client.GetStream();
+                using var stream = new NetworkStream(socket, ownsSocket: false);
                 stream.ReadTimeout = replyBudgetMs;
                 stream.WriteTimeout = 500;
                 stream.Write(DeviceDiscovery.Preamble.Span);
@@ -109,14 +115,14 @@ namespace SyncBox.Services
                 return ParseReply(text);
             }
             catch (Exception ex) when (
-                ex is SocketException or IOException or AggregateException or
-                ObjectDisposedException or ArgumentException or InvalidOperationException)
+                ex is SocketException or IOException or ObjectDisposedException or
+                ArgumentException or InvalidOperationException)
             {
                 return HandshakeProbe.Silent;
             }
             finally
             {
-                client?.Dispose();
+                socket?.Dispose();
             }
         }
 
