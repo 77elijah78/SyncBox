@@ -8,7 +8,7 @@ namespace SyncBox.Services
         public const int MaxLedCount = 1024;
 
         /// <summary>The controller always talks at this rate; the UI no longer offers a choice.</summary>
-        public const int FixedBaudRate = 1000000;
+        public const int FixedBaudRate = 2000000;
 
         public static int Clamp(int value) => Math.Clamp(value, MinLedCount, MaxLedCount);
 

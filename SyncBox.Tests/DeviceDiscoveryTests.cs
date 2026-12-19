@@ -244,13 +244,13 @@ namespace SyncBox.Tests
             "settings.json");
 
         [Fact]
-        public void TheBaudRateIsAlwaysStoredAsOneMillion()
+        public void TheBaudRateIsAlwaysStoredAsTheFixedRate()
         {
             var service = new SettingsService(_path);
-            Assert.Equal(1000000, service.Load().BaudRate);
+            Assert.Equal(LedLimits.FixedBaudRate, service.Load().BaudRate);
 
             service.TrySave(new AppSettings { BaudRate = 115200 });
-            Assert.Equal(1000000, service.Load().BaudRate);
+            Assert.Equal(LedLimits.FixedBaudRate, service.Load().BaudRate);
         }
 
         public void Dispose()

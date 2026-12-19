@@ -64,11 +64,11 @@ the controller to answer with a line starting with **`Sync Box`**, for example
 ignored.
 
 There is no port picker and no baud rate field in the interface: detection always runs
-at the controller's fixed **1,000,000 baud**, and a single *Detect* line reports whether
+at the controller's fixed **2,000,000 baud**, and a single *Detect* line reports whether
 a controller was found. Connecting runs the same scan before it opens the link.
 
 1. probes the port used last time first, then every other port Windows reports;
-2. sends `AF 05 D1` at 1,000,000 baud and waits up to 600 ms per port;
+2. sends `AF 05 D1` at 2,000,000 baud and waits up to 600 ms per port;
 3. remembers the winning port and answers the highest-priority one found.
 
 The whole scan is capped at 10 seconds. If no controller answers, connecting fails with
@@ -151,7 +151,7 @@ default) the link opens as soon as a stage identifies the controller; the *Scan*
 silent keeps `(unverified)`.
 
 There is **no baud rate in Wi-Fi mode**: TCP is a network socket, so nothing is clamped to
-1,000,000 and frames are limited only by the network. The interface shows this next to the
+the serial rate and frames are limited only by the network. The interface shows this next to the
 USB / Wi-Fi switch (`Wi-Fi / Telnet (TCP 23) · no baud rate`), and the serial rate is only
 ever applied to `SerialTransport`.
 
@@ -295,5 +295,5 @@ disconnect and window close. Values are clamped on load, so a hand-edited or cor
 file cannot produce an invalid frame size. The optional Wi-Fi password is part of that
 file and is stored in plain text, so treat the file as sensitive. Network discovery is
 controlled by `AutoFindOnNetwork`, the automatic connect by `AutoConnectController`, and
-the access-point fallback by `AutoDetectWifi`. `BaudRate` is always rewritten to 1,000,000
+the access-point fallback by `AutoDetectWifi`. `BaudRate` is always rewritten to 2,000,000
 on load and save and is only used by the serial transport; the Wi-Fi path never reads it.

@@ -172,7 +172,7 @@ namespace SyncBox.Tests
                         Check(viewModel.Gamma == 0.2, "Gamma was not clamped.", failures);
                         Check(viewModel.AverageSize == 5, "AverageSize was not clamped.", failures);
                         Check(viewModel.TargetFps == 240, "TargetFps was not clamped.", failures);
-                        Check(Services.LedLimits.FixedBaudRate == 1000000, "The baud rate is not pinned to 1,000,000.", failures);
+                        Check(Services.LedLimits.FixedBaudRate == 2000000, "The baud rate is not pinned to 2,000,000.", failures);
                         Check(viewModel.ControllerStatusText.Length > 0, "The controller status line has no text.", failures);
                         Check(!viewModel.IsControllerDetected, "A controller should not be reported before detection.", failures);
                         Check(viewModel.LedPreviewItems.Count == viewModel.TotalLedCount, "Preview was not rebuilt for the new layout.", failures);

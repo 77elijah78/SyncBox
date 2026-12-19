@@ -405,11 +405,11 @@ namespace SyncBox.ViewModels
         /// <summary>
         /// One line that explains the link. Wi-Fi is the firmware's Telnet server on TCP
         /// port 23, so there is no baud rate at all in that mode; only the serial link has
-        /// the fixed 1,000,000 rate.
+        /// the fixed 2,000,000 rate.
         /// </summary>
         public string TransportHint => UseWifi
             ? Translator.S("Wi-Fi / Telnet (TCP 23) \u00B7 no baud rate \u2014 frames go at network speed")
-            : Translator.S("USB serial \u00B7 fixed 1,000,000 baud");
+            : Translator.S("USB serial \u00B7 fixed 2,000,000 baud");
 
         public string SidebarDeviceName => !string.IsNullOrWhiteSpace(DeviceVersionText)
             ? DeviceVersionText
@@ -1719,7 +1719,7 @@ namespace SyncBox.ViewModels
                 {
                     return new DetectionOutcome(false, budget.IsCancellationRequested
                         ? $"The port scan hit its {ScanBudget.TotalSeconds:0}s budget before a controller answered. Close other apps using the port and try again."
-                        : $"No controller answered on {string.Join(", ", ports)} at {LedLimits.FixedBaudRate:N0} baud. Check the cable and that the firmware runs at 1,000,000 baud.");
+                        : $"No controller answered on {string.Join(", ", ports)} at {LedLimits.FixedBaudRate:N0} baud. Check the cable and that the firmware uses the same baud rate.");
                 }
 
                 SyncBoxDevice device = found[0];

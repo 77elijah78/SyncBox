@@ -39,7 +39,7 @@ namespace SyncBox.Services
 
         public static ReadOnlyMemory<byte> Preamble => PreambleBytes;
 
-        public static IReadOnlyList<int> DefaultBaudRates { get; } = new[] { 1000000, 115200, 500000 };
+        public static IReadOnlyList<int> DefaultBaudRates { get; } = new[] { 2000000, 1000000, 115200 };
 
         public static string? ExtractFirmwareVersion(string? response)
         {

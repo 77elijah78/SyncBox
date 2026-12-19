@@ -46,7 +46,7 @@ namespace SyncBox.I18n
             ["Tuning reset to defaults."] = "تنظیمات به پیش‌فرض برگشت.",
 
             // Transport line under the USB / Wi-Fi switch.
-            ["USB serial · fixed 1,000,000 baud"] = "USB سریال · نرخ ثابت ۱٬۰۰۰٬۰۰۰ باد",
+            ["USB serial · fixed 2,000,000 baud"] = "USB سریال · نرخ ثابت ۲٬۰۰۰٬۰۰۰ باد",
             ["Wi-Fi / Telnet (TCP 23) · no baud rate — frames go at network speed"] =
                 "وای‌فای / Telnet (پورت TCP 23) · بدون نرخ باد — فریم‌ها با سرعت شبکه می‌روند",
 

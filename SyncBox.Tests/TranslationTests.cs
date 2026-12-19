@@ -100,7 +100,7 @@ namespace SyncBox.Tests
                 Translator.SetLanguage(Translator.English);
 
                 Assert.Equal("Connected", Translator.S("Connected"));
-                Assert.Equal("USB serial · fixed 1,000,000 baud", Translator.S("USB serial · fixed 1,000,000 baud"));
+                Assert.Equal("USB serial · fixed 2,000,000 baud", Translator.S("USB serial · fixed 2,000,000 baud"));
                 Assert.False(Translator.IsRightToLeft);
             }
             finally
