@@ -21,6 +21,18 @@
     <Resource Include="Assets\HeroBanner.jpg" />
   </ItemGroup>
 
+  <!-- Persian font, chosen once in Assets\Fonts and carried by every build: the file is
+       copied next to SyncBox.exe in a Fonts folder that UserFonts loads at start-up. Update (not
+       Include) because the SDK already lists the folder; the README there is not copied. -->
+  <ItemGroup>
+    <None Update="Assets\Fonts\*.ttf"
+          Link="Fonts\%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Assets\Fonts\*.otf"
+          Link="Fonts\%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.2.2" />
     <PackageReference Include="System.IO.Ports" Version="8.0.0" />

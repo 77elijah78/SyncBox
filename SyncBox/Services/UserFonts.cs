@@ -7,9 +7,11 @@ using System.Windows.Media;
 namespace SyncBox.Services
 {
     /// <summary>
-    /// The Farsi font the user can drop in without installing it. Any .ttf or .otf file placed
-    /// in %LOCALAPPDATA%\SyncBox\Fonts - or in a Fonts folder next to SyncBox.exe - is used for
-    /// the whole interface, so Persian text no longer depends on the Windows fonts.
+    /// The Farsi font, chosen once and carried by the build. A .ttf or .otf dropped into
+    /// SyncBox\Assets\Fonts is copied next to SyncBox.exe in a Fonts folder (the copy rule
+    /// lives in SyncBox.csproj) and picked up here at start-up - no setting, no install, and
+    /// nothing to configure on the machine that runs it. %LOCALAPPDATA%\SyncBox\Fonts is
+    /// still read as a fallback for trying a font without a rebuild.
     /// The SyncFont resource is a DynamicResource, which lets the swap happen at startup.
     /// </summary>
     public static class UserFonts
@@ -31,23 +33,6 @@ namespace SyncBox.Services
         public static string? AppliedFamilyName { get; private set; }
 
         public static string DefaultFontFamilies => DefaultFamilies;
-
-        /// <summary>Creates the folder so there is always somewhere to drop the font file.</summary>
-        public static string EnsureFolder()
-        {
-            try
-            {
-                Directory.CreateDirectory(FolderPath);
-            }
-            catch (IOException)
-            {
-            }
-            catch (UnauthorizedAccessException)
-            {
-            }
-
-            return FolderPath;
-        }
 
         /// <summary>
         /// Looks for a Persian font and, when one is found, points SyncFont at it. Returns true
@@ -88,9 +73,7 @@ namespace SyncBox.Services
 
         private static IEnumerable<string> CandidateFolders()
         {
-            // The user folder wins, so a portable copy with a bundled font can be overridden.
-            yield return FolderPath;
-
+            // The folder shipped with the build wins: that font was chosen once, on purpose.
             string bundled;
             try
             {
@@ -98,12 +81,17 @@ namespace SyncBox.Services
             }
             catch (ArgumentException)
             {
-                yield break;
+                bundled = string.Empty;
+            }
+
+            if (bundled.Length > 0)
+            {
+                yield return bundled;
             }
 
             if (!string.Equals(bundled, FolderPath, StringComparison.OrdinalIgnoreCase))
             {
-                yield return bundled;
+                yield return FolderPath;
             }
         }
 

@@ -17,7 +17,9 @@
     </UserControl.Resources>
 
     <StackPanel>
-        <Viewbox Stretch="Uniform" StretchDirection="Both">
+        <!-- Left to right on purpose: the ring must keep the physical order (LED 0 at the
+             top-left) even when the interface is mirrored for Persian. -->
+        <Viewbox Stretch="Uniform" StretchDirection="Both" FlowDirection="LeftToRight">
             <Grid Margin="2">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />

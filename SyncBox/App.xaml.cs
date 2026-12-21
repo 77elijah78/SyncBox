@@ -18,10 +18,9 @@ namespace SyncBox
             AppSettings settings = new SettingsService().Load();
             Translator.SetLanguage(settings.Language);
 
-            // Persian needs a font that carries the script. Any .ttf/.otf dropped into
-            // %LOCALAPPDATA%\SyncBox\Fonts becomes the interface font without installing it;
-            // without one the theme's Segoe UI, Tahoma list is used.
-            UserFonts.EnsureFolder();
+            // Persian needs a font that carries the script. The font chosen once in
+            // SyncBox\Assets\Fonts ships with the build and becomes the interface font; without
+            // one the theme's Segoe UI, Tahoma list is used.
             UserFonts.TryApply();
 
             DispatcherUnhandledException += (_, args) => args.Handled = ReportFatal(args.Exception);

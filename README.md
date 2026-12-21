@@ -46,33 +46,35 @@ moment:
 * Persian also flips `FlowDirection` to `RightToLeft`, so the sidebar moves to the right
   and every card mirrors with it.
 
-### Persian font file (no installation needed)
+### Persian font (pick it once, then build)
 
-Windows ships fonts with Persian glyphs, but they are not the ones you may want. SyncBox
-reads a font straight from a folder, so you can choose the typeface yourself:
+The typeface is part of the build, not a setting: there is nothing to configure on the
+machine that runs SyncBox.
 
-1. Copy a Persian font file — `Vazirmatn-Regular.ttf`, `IRANSans.otf`, `Sahel.ttf`, any
-   `.ttf` or `.otf` that contains Persian letters — into:
+1. Copy one Persian font file — `Vazirmatn-Regular.ttf`, `IRANSans.otf`, `Sahel.ttf`, any
+   `.ttf` or `.otf` that contains Persian letters — into the project folder:
 
    ```
-   %LOCALAPPDATA%\SyncBox\Fonts
+   SyncBox\Assets\Fonts
    ```
 
-   Paste that path into the address bar of File Explorer and press Enter. The folder is
-   created on the first start, and **Settings → LANGUAGE → OPEN FONTS FOLDER** opens it for
-   you.
-2. Restart SyncBox. The first font file in that folder that contains Persian letters
-   becomes the interface font (`UserFonts.TryApply` in `SyncBox/Services/UserFonts.cs`).
-3. The same card shows which font is in use. Delete the file (or the folder) and restart to
-   go back to the built-in `Segoe UI, Tahoma` list.
+   `SyncBox.csproj` copies every font in that folder to a `Fonts` folder next to
+   `SyncBox.exe` (`Link="Fonts\%(Filename)%(Extension)"`), so the file travels with the app.
+2. Rebuild and run. `UserFonts.TryApply()` (in `SyncBox/Services/UserFonts.cs`) reads the
+   first file there that actually has Persian glyphs and points the `SyncFont` resource at
+   it — the whole window, including the XAML styles, draws with that font.
+3. To change it later, replace the file and rebuild. Delete it and rebuild to go back to the
+   theme's built-in `Segoe UI, Tahoma` list.
 
-A portable copy can also carry its own font: put the file in a `Fonts` folder next to
-`SyncBox.exe`; the `%LOCALAPPDATA%` folder wins when both exist. If the font is missing or
-cannot be read, the app still starts — it just keeps the built-in fonts.
+`%LOCALAPPDATA%\SyncBox\Fonts` is still read as a fallback, for trying a font without
+rebuilding; the folder next to the exe wins when both contain one. A missing or unreadable
+font never stops the app — it just keeps the built-in list.
 
 ## LED installation (About tab)
 
-The **About** tab carries a five-step *LED INSTALLATION* card that covers the wiring the
+The **About** tab opens its *LED INSTALLATION* card with a diagram of the ring — strip on
+all four edges of a monitor, arrows for the clockwise direction, `H`/`V` on each edge — and
+then carries a five-step walk-through that covers the wiring the
 firmware cannot check for you: a separate 5 V / 12 V supply and a **common ground**, a
 3.3 V to 5 V level shifter with a 330-470 ohm resistor on `DIN` and a 1000 uF capacitor,
 the direction of the strip's arrows (`DIN` at the first pixel, `DOUT` of the last one

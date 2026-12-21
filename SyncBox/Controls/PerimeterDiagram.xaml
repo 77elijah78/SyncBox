@@ -1,0 +1,64 @@
+<UserControl x:Class="SyncBox.Controls.PerimeterDiagram"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:SyncBox.I18n"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d">
+    <UserControl.Resources>
+        <LinearGradientBrush x:Key="StripBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Offset="0.0" Color="#4FD1FF" />
+            <GradientStop Offset="0.5" Color="#7C63FF" />
+            <GradientStop Offset="1.0" Color="#FF4FD8" />
+        </LinearGradientBrush>
+
+        <Style x:Key="EdgeLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="#8E96C8" />
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <!-- Left to right on purpose: the ring must not mirror when the UI is right to left,
+             otherwise the diagram would show the strip running the wrong way round. -->
+        <Viewbox Stretch="Uniform" StretchDirection="Both" FlowDirection="LeftToRight">
+            <Canvas Width="560" Height="350">
+                <!-- The four strip segments, one per edge of the monitor. -->
+                <Rectangle Canvas.Left="80" Canvas.Top="30" Width="400" Height="16" RadiusX="8" RadiusY="8"
+                           Fill="{StaticResource StripBrush}" />
+                <Rectangle Canvas.Left="464" Canvas.Top="30" Width="16" Height="280" RadiusX="8" RadiusY="8"
+                           Fill="{StaticResource StripBrush}" />
+                <Rectangle Canvas.Left="80" Canvas.Top="294" Width="400" Height="16" RadiusX="8" RadiusY="8"
+                           Fill="{StaticResource StripBrush}" />
+                <Rectangle Canvas.Left="80" Canvas.Top="30" Width="16" Height="280" RadiusX="8" RadiusY="8"
+                           Fill="{StaticResource StripBrush}" />
+
+                <!-- The monitor the strip is mounted on, and its stand. -->
+                <Rectangle Canvas.Left="110" Canvas.Top="60" Width="340" Height="222" RadiusX="12" RadiusY="12"
+                           Fill="#141A34" Stroke="#2E3459" StrokeThickness="3" />
+                <Rectangle Canvas.Left="250" Canvas.Top="282" Width="60" Height="12" RadiusX="4" RadiusY="4"
+                           Fill="#2E3459" />
+
+                <!-- Clockwise flow: one chevron per edge. -->
+                <Path Stroke="#0B1024" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      Data="M 268,32 L 280,38 L 268,44" />
+                <Path Stroke="#0B1024" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      Data="M 466,168 L 472,180 L 478,168" />
+                <Path Stroke="#0B1024" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      Data="M 292,296 L 280,302 L 292,308" />
+                <Path Stroke="#0B1024" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      Data="M 84,176 L 90,164 L 96,176" />
+
+                <!-- Which count belongs to which edge. -->
+                <TextBlock Canvas.Left="272" Canvas.Top="70" Text="H" Style="{StaticResource EdgeLabel}" />
+                <TextBlock Canvas.Left="120" Canvas.Top="168" Text="V" Style="{StaticResource EdgeLabel}" />
+                <TextBlock Canvas.Left="272" Canvas.Top="252" Text="H" Style="{StaticResource EdgeLabel}" />
+                <TextBlock Canvas.Left="428" Canvas.Top="168" Text="V" Style="{StaticResource EdgeLabel}" />
+            </Canvas>
+        </Viewbox>
+
+        <TextBlock Text="{loc:Loc L167}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap"
+                   Margin="0,12,0,0" Foreground="{DynamicResource SyncFaintBrush}" />
+    </StackPanel>
+</UserControl>

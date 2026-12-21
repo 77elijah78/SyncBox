@@ -1840,24 +1840,6 @@ namespace SyncBox.ViewModels
 
         private void SwapAckSignal() => _ackSignal = new SemaphoreSlim(0, 1);
 
-        public string FontsFolderPath => UserFonts.FolderPath;
-
-        public string ActiveFontText => UserFonts.AppliedFamilyName ?? UserFonts.DefaultFontFamilies;
-
-        [RelayCommand]
-        private void OpenFontsFolder()
-        {
-            string folder = UserFonts.EnsureFolder();
-            try
-            {
-                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
-            }
-            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
-            {
-                Message("Could not open " + folder + ": " + ex.Message, isError: true);
-            }
-        }
-
         private IScreenSource OpenScreenSource()
         {
             if (UseGpu)
