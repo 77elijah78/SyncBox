@@ -5,58 +5,207 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d">
+    <!-- The installation picture in the About tab: the same monitor-with-a-ring look as the live
+         preview, but simplified - a dozen cells per edge, one number per edge, and four short
+         legend lines. Drawn left to right so it never mirrors in Persian. -->
     <UserControl.Resources>
-        <LinearGradientBrush x:Key="StripBrush" StartPoint="0,0" EndPoint="1,1">
+        <LinearGradientBrush x:Key="InstallStripBrush" StartPoint="0,0" EndPoint="1,1">
             <GradientStop Offset="0.0" Color="#4FD1FF" />
             <GradientStop Offset="0.5" Color="#7C63FF" />
             <GradientStop Offset="1.0" Color="#FF4FD8" />
         </LinearGradientBrush>
 
-        <Style x:Key="EdgeLabel" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="#8E96C8" />
+        <Style x:Key="DiagramCell" TargetType="Border">
+            <Setter Property="Width" Value="13" />
+            <Setter Property="Height" Value="13" />
+            <Setter Property="Margin" Value="1" />
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="Background" Value="{StaticResource InstallStripBrush}" />
+            <Setter Property="BorderBrush" Value="#272D54" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+        </Style>
+
+        <Style x:Key="EdgeNumber" TargetType="Border">
+            <Setter Property="Width" Value="26" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="CornerRadius" Value="13" />
+            <Setter Property="Background" Value="#10142B" />
+            <Setter Property="BorderBrush" Value="#6C47FF" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style x:Key="EdgeNumberText" TargetType="TextBlock">
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="#F2F4FC" />
+        </Style>
+
+        <Style x:Key="LegendText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="8,0,0,0" />
+            <Setter Property="Foreground" Value="{DynamicResource SyncMutedBrush}" />
+        </Style>
+
+        <Style x:Key="LegendBadge" TargetType="Border">
+            <Setter Property="Width" Value="20" />
+            <Setter Property="Height" Value="20" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Background" Value="#6C47FF" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style x:Key="LegendBadgeText" TargetType="TextBlock">
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="White" />
         </Style>
     </UserControl.Resources>
 
     <StackPanel>
-        <!-- Left to right on purpose: the ring must not mirror when the UI is right to left,
-             otherwise the diagram would show the strip running the wrong way round. -->
         <Viewbox Stretch="Uniform" StretchDirection="Both" FlowDirection="LeftToRight">
-            <Canvas Width="560" Height="350">
-                <!-- The four strip segments, one per edge of the monitor. -->
-                <Rectangle Canvas.Left="80" Canvas.Top="30" Width="400" Height="16" RadiusX="8" RadiusY="8"
-                           Fill="{StaticResource StripBrush}" />
-                <Rectangle Canvas.Left="464" Canvas.Top="30" Width="16" Height="280" RadiusX="8" RadiusY="8"
-                           Fill="{StaticResource StripBrush}" />
-                <Rectangle Canvas.Left="80" Canvas.Top="294" Width="400" Height="16" RadiusX="8" RadiusY="8"
-                           Fill="{StaticResource StripBrush}" />
-                <Rectangle Canvas.Left="80" Canvas.Top="30" Width="16" Height="280" RadiusX="8" RadiusY="8"
-                           Fill="{StaticResource StripBrush}" />
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
 
-                <!-- The monitor the strip is mounted on, and its stand. -->
-                <Rectangle Canvas.Left="110" Canvas.Top="60" Width="340" Height="222" RadiusX="12" RadiusY="12"
-                           Fill="#141A34" Stroke="#2E3459" StrokeThickness="3" />
-                <Rectangle Canvas.Left="250" Canvas.Top="282" Width="60" Height="12" RadiusX="4" RadiusY="4"
-                           Fill="#2E3459" />
+                <!-- 1: the top edge. -->
+                <Grid Grid.Row="0" Grid.Column="1">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                    </StackPanel>
+                    <Border Style="{StaticResource EdgeNumber}">
+                        <TextBlock Text="1" Style="{StaticResource EdgeNumberText}" />
+                    </Border>
+                </Grid>
 
-                <!-- Clockwise flow: one chevron per edge. -->
-                <Path Stroke="#0B1024" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                      Data="M 268,32 L 280,38 L 268,44" />
-                <Path Stroke="#0B1024" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                      Data="M 466,168 L 472,180 L 478,168" />
-                <Path Stroke="#0B1024" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                      Data="M 292,296 L 280,302 L 292,308" />
-                <Path Stroke="#0B1024" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                      Data="M 84,176 L 90,164 L 96,176" />
+                <!-- 4: the left edge. -->
+                <Grid Grid.Row="1" Grid.Column="0">
+                    <StackPanel Orientation="Vertical" VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                    </StackPanel>
+                    <Border Style="{StaticResource EdgeNumber}">
+                        <TextBlock Text="4" Style="{StaticResource EdgeNumberText}" />
+                    </Border>
+                </Grid>
 
-                <!-- Which count belongs to which edge. -->
-                <TextBlock Canvas.Left="272" Canvas.Top="70" Text="H" Style="{StaticResource EdgeLabel}" />
-                <TextBlock Canvas.Left="120" Canvas.Top="168" Text="V" Style="{StaticResource EdgeLabel}" />
-                <TextBlock Canvas.Left="272" Canvas.Top="252" Text="H" Style="{StaticResource EdgeLabel}" />
-                <TextBlock Canvas.Left="428" Canvas.Top="168" Text="V" Style="{StaticResource EdgeLabel}" />
-            </Canvas>
+                <!-- 2: the right edge. -->
+                <Grid Grid.Row="1" Grid.Column="2">
+                    <StackPanel Orientation="Vertical" VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                    </StackPanel>
+                    <Border Style="{StaticResource EdgeNumber}">
+                        <TextBlock Text="2" Style="{StaticResource EdgeNumberText}" />
+                    </Border>
+                </Grid>
+
+                <!-- 3: the bottom edge. -->
+                <Grid Grid.Row="2" Grid.Column="1">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                        <Border Style="{StaticResource DiagramCell}" />
+                    </StackPanel>
+                    <Border Style="{StaticResource EdgeNumber}">
+                        <TextBlock Text="3" Style="{StaticResource EdgeNumberText}" />
+                    </Border>
+                </Grid>
+
+                <!-- The monitor the strip is stuck to. -->
+                <Grid Grid.Row="1" Grid.Column="1" Margin="14,10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" MinWidth="250" MinHeight="140" CornerRadius="10"
+                            Background="#11142A" BorderBrush="#2E3459" BorderThickness="3">
+                        <Border Margin="6" CornerRadius="4" Background="#0A0D1C" />
+                    </Border>
+
+                    <Border Grid.Row="1" Width="120" Height="12" Margin="0,2,0,0" HorizontalAlignment="Center"
+                            Background="#232848" CornerRadius="0,0,6,6" />
+                </Grid>
+            </Grid>
         </Viewbox>
+
+        <!-- Four lines, one per edge, in the order the strip is laid down. -->
+        <UniformGrid Columns="2" Margin="0,14,0,0" FlowDirection="LeftToRight">
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <Border Style="{StaticResource LegendBadge}">
+                    <TextBlock Text="1" Style="{StaticResource LegendBadgeText}" />
+                </Border>
+                <TextBlock Text="{loc:Loc L168}" Style="{StaticResource LegendText}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <Border Style="{StaticResource LegendBadge}">
+                    <TextBlock Text="2" Style="{StaticResource LegendBadgeText}" />
+                </Border>
+                <TextBlock Text="{loc:Loc L169}" Style="{StaticResource LegendText}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <Border Style="{StaticResource LegendBadge}">
+                    <TextBlock Text="3" Style="{StaticResource LegendBadgeText}" />
+                </Border>
+                <TextBlock Text="{loc:Loc L170}" Style="{StaticResource LegendText}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <Border Style="{StaticResource LegendBadge}">
+                    <TextBlock Text="4" Style="{StaticResource LegendBadgeText}" />
+                </Border>
+                <TextBlock Text="{loc:Loc L171}" Style="{StaticResource LegendText}" />
+            </StackPanel>
+        </UniformGrid>
 
         <TextBlock Text="{loc:Loc L167}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap"
                    Margin="0,12,0,0" Foreground="{DynamicResource SyncFaintBrush}" />

@@ -31,6 +31,19 @@ namespace SyncBox.I18n
             ["Scanning the Wi-Fi networks in range..."] = "جست‌وجوی شبکه‌های وای‌فای در دسترس...",
             ["Searching for the SyncBox Wi-Fi network..."] = "جست‌وجوی شبکه وای‌فای SyncBox...",
 
+            // Short status lines shown in the title bar.
+            ["Looking for the controller on USB..."] = "جست‌وجوی کنترلر روی USB...",
+            ["Test pattern sent."] = "الگوی آزمایشی ارسال شد.",
+            ["The controller stopped answering, so ACK waiting was turned off."] =
+                "کنترلر پاسخ نداد، بنابراین انتظار برای تأییدیه خاموش شد.",
+            ["GPU capture is unavailable; using CPU capture instead."] =
+                "ضبط GPU در دسترس نیست؛ از ضبط CPU استفاده می‌شود.",
+            ["Screen capture stopped and could not be restarted. Choose CPU capture in Settings."] =
+                "ضبط صفحه متوقف شد و دوباره راه نیفتاد. در تنظیمات ضبط CPU را انتخاب کنید.",
+            ["Screen capture failed: "] = "ضبط صفحه با خطا روبه‌رو شد: ",
+            ["The screen changed."] = "صفحه تغییر کرد.",
+            ["Layout: "] = "چیدمان: ",
+
             // Connecting: the address is found, never typed.
             ["No Sync Box answered. Check that the controller is powered on and on the same router, then press CONNECT again."] =
                 "هیچ Sync Boxی پاسخ نداد. مطمئن شوید کنترلر روشن است و روی همان روتر قرار دارد، سپس دوباره «اتصال» را بزنید.",

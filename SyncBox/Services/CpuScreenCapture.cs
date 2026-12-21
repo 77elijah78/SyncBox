@@ -102,7 +102,7 @@ namespace SyncBox.Services
             LastError = null;
         }
 
-        public string Name => "CPU (GDI BitBlt)";
+        public string Name => "CPU capture";
 
         public string? LastError { get; private set; }
 
@@ -161,7 +161,7 @@ namespace SyncBox.Services
 
                 if (!BitBlt(_memoryDc, 0, 0, Width, Height, _screenDc, OriginX, OriginY, SRCCOPY))
                 {
-                    LastError = $"BitBlt of the desktop failed (error {error}).";
+                    LastError = $"The desktop could not be captured (error {error}).";
                     return false;
                 }
             }

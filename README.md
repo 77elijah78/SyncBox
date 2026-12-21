@@ -72,9 +72,10 @@ font never stops the app — it just keeps the built-in list.
 
 ## LED installation (About tab)
 
-The **About** tab opens its *LED INSTALLATION* card with a diagram of the ring — strip on
-all four edges of a monitor, arrows for the clockwise direction, `H`/`V` on each edge — and
-then carries a five-step walk-through that covers the wiring the
+The **About** tab opens its *LED INSTALLATION* card with the ring drawn the same way the
+live preview draws it — cells on all four edges of a monitor, one number per edge and a
+four-line legend (`1` top `H`, `2` right `V`, `3` bottom `H`, `4` left `V`, clockwise from
+the top-left corner) — and then carries a five-step walk-through that covers the wiring the
 firmware cannot check for you: a separate 5 V / 12 V supply and a **common ground**, a
 3.3 V to 5 V level shifter with a 330-470 ohm resistor on `DIN` and a 1000 uF capacitor,
 the direction of the strip's arrows (`DIN` at the first pixel, `DOUT` of the last one
@@ -286,8 +287,9 @@ instant **Frost Light / Midnight Dark** theme switch (`IsDarkTheme` in `settings
 
 * **Home** — Hero sync launcher, four interactive status cards (`Connection Status`,
   `Connection Type`, `Device IP` / `Serial Port`, `LED Mode`), `Sync Controls`
-  (`Brightness`, `Speed`, `Color Mode`, `Apply`, `Reset`), a 28-bar glowing neon
-  `Preview` monitor with floor reflections, and `Quick Actions` (`Test LEDs` flashes the
+  (`Brightness`, `Apply`, `Reset` - controls that do not change what the strip shows are
+  not in the window), a 28-bar glowing neon `Preview` monitor with floor reflections, and
+  `Quick Actions` (`Test LEDs` flashes the
   strip white and clears it again through whichever transport is connected - so the LED
   path is checked without starting the capture - plus `Calibrate` and `Settings`).
 * **Device** — USB serial / Wi-Fi Telnet (TCP 23) transport selection, controller discovery
@@ -300,7 +302,9 @@ instant **Frost Light / Midnight Dark** theme switch (`IsDarkTheme` in `settings
 * **Settings** — Capture engine (`GPU / DXGI` or `CPU / GDI`), desktop/window target,
   cinematic letterbox bar detection, frame-rate limit, ACK handshaking, and sRGB colour
   pipeline tuning.
-* **About** — Quick-start steps, hardware protocol notes, and common troubleshooting tips.
+* **About** — the LED installation card opens with a numbered monitor diagram (same
+  monitor-and-ring look as the live preview, one number per edge), then quick-start steps,
+  hardware protocol notes and common troubleshooting tips.
 
 ## Music equalizer
 
@@ -324,6 +328,14 @@ drive the LED ring from sound instead of (or alongside) screen pixels:
   * *Screen + audio* — captured screen perimeter colours modulated by equalized band energy and bass punch.
 * **Live preview** tests audio capture, the 10-band spectrum analyzer and the LED ring
   preview inside the app even before a hardware controller is connected.
+
+## Window chrome, status line
+
+The title bar is laid out left to right in both languages, so minimise / maximise / close
+stay in the top-right corner where Windows puts them even when the shell is mirrored for
+Persian. The status line next to them only carries short, human messages ("Test pattern
+sent.", "Layout: 58 LEDs.", "Sync Box V1.0 connected on COM3."); technical detail stays in
+the Device tab and the About tab.
 
 ## Perimeter preview (Home and Equalizer)
 

@@ -31,8 +31,6 @@ namespace SyncBox.I18n
             ["L018"] = ("Sync Controls", "کنترل‌های همگام‌سازی"),
             ["L019"] = ("Toggle real-time LED synchronization or live audio preview.", "همگام‌سازی لحظه‌ای LED یا پیش‌نمایش زنده صدا را روشن یا خاموش کنید."),
             ["L020"] = ("Brightness", "روشنایی"),
-            ["L021"] = ("Speed", "سرعت"),
-            ["L022"] = ("Color Mode", "حالت رنگ"),
             ["L023"] = ("Apply", "اعمال"),
             ["L024"] = ("Reset", "بازنشانی"),
             ["L025"] = ("Preview", "پیش‌نمایش"),
@@ -172,7 +170,11 @@ namespace SyncBox.I18n
             ["L164"] = ("Click an LED to light it on the strip while syncing is stopped. Click the screen to clear them.", "در حالی که پخش متوقف است، روی هر ال‌ای‌دی بزنید تا روی نوار روشن شود. برای پاک کردن همه، روی صفحه بزنید."),
             ["L165"] = ("Clear the LEDs lit by hand", "پاک کردن ال‌ای‌دی‌هایی که با کلیک روشن شده‌اند"),
             ["L166"] = ("The Wi-Fi address and Telnet port are found automatically - no IP is needed. CONNECT probes the address used last time, then sweeps the network.", "آدرس وای‌فای و درگاه Telnet خودکار پیدا می‌شوند و نیازی به وارد کردن IP نیست. دکمه اتصال نخست آدرس دفعه قبل را می‌آزماید و سپس شبکه را جست‌وجو می‌کند."),
-            ["L167"] = ("Mount the strip clockwise, starting at the top-left corner of the monitor: H LEDs along the top edge, V down the right edge, H back along the bottom and V up the left - 2 x (H + V) LEDs in the ring.", "نوار را در جهت ساعت و از گوشه بالا-چپ نمایشگر نصب کنید: H ال‌ای‌دی در لبه بالا، V در لبه راست، H در لبه پایین و V در لبه چپ — در کل ۲ × (H + V) ال‌ای‌دی در محیط."),
+            ["L167"] = ("Start at the top-left corner and follow the numbers - the strip runs clockwise around the screen.", "از گوشه بالا-چپ شروع کنید و شماره‌ها را دنبال کنید — نوار در جهت ساعت دور صفحه می‌چرخد."),
+            ["L168"] = ("Top edge - H LEDs", "لبه بالا — H ال‌ای‌دی"),
+            ["L169"] = ("Right edge - V LEDs", "لبه راست — V ال‌ای‌دی"),
+            ["L170"] = ("Bottom edge - H LEDs", "لبه پایین — H ال‌ای‌دی"),
+            ["L171"] = ("Left edge - V LEDs", "لبه چپ — V ال‌ای‌دی"),
             ["L159"] = ("Press Test LEDs on Home: the strip should flash white and clear again. If it stays dark, check that Horizontal and Vertical LED counts in Device match your strip, and raise Brightness on Home.", "در خانه «آزمایش LED‌ها» را بزنید: نوار باید سفید شود و دوباره پاک شود. اگر تاریک ماند، بررسی کنید تعداد افقی و عمودی در تب دستگاه با نوار شما بخواند و روشنایی را در خانه بالا ببرید."),
         };
 

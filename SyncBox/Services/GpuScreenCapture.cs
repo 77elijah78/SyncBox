@@ -74,7 +74,7 @@ namespace SyncBox.Services
             CreateDevice();
         }
 
-        public string Name => "GPU (DXGI Desktop Duplication)";
+        public string Name => "GPU capture";
 
         public string? LastError { get; private set; }
 
@@ -103,7 +103,7 @@ namespace SyncBox.Services
             surfaces = Array.Empty<CapturedSurface>();
             if (_disposed || _targets.Count == 0)
             {
-                LastError = "No capturable DXGI output was found.";
+                LastError = "No display could be captured.";
                 return false;
             }
 
@@ -135,8 +135,8 @@ namespace SyncBox.Services
                         {
                             mustRecover = true;
                             failure = code == DxgiErrorAccessLost
-                                ? "The desktop changed (fullscreen game, resolution or display mode)."
-                                : $"Desktop duplication reported 0x{code:X8}.";
+                                ? "The screen changed."
+                                : "The graphics driver interrupted the capture.";
                             break;
                         }
 
@@ -149,7 +149,7 @@ namespace SyncBox.Services
                         if (texture is null)
                         {
                             mustRecover = true;
-                            failure = "Acquired frame did not expose a D3D11 texture.";
+                            failure = "A frame could not be read.";
                             break;
                         }
 
@@ -166,10 +166,8 @@ namespace SyncBox.Services
                     UnmapAll();
                     _recoveries++;
                     bool rebuilt = TryRecreate();
-                    LastError = (failure ?? "Desktop duplication was invalidated.") +
-                        (rebuilt
-                            ? " The capture device was recreated."
-                            : " The capture device could not be recreated: " + LastError);
+                    LastError = (failure ?? "Screen capture was interrupted.") +
+                        (rebuilt ? " It was restarted." : " It could not be restarted.");
                     return false;
                 }
 
@@ -200,7 +198,7 @@ namespace SyncBox.Services
 
                 if (_pending.Count == 0)
                 {
-                    LastError = "Desktop duplication returned no readable surface.";
+                    LastError = "The frame could not be read.";
                     return false;
                 }
 
@@ -224,8 +222,8 @@ namespace SyncBox.Services
                 UnmapAll();
                 _recoveries++;
                 bool rebuilt = TryRecreate();
-                LastError = "Desktop duplication failed (" + ex.Message + ")" +
-                    (rebuilt ? ". The capture device was recreated." : ". The capture device could not be recreated.");
+                LastError = "Screen capture failed: " + ex.Message +
+                    (rebuilt ? " It was restarted." : " It could not be restarted.");
                 return false;
             }
         }
@@ -246,7 +244,7 @@ namespace SyncBox.Services
             }
             catch (Exception ex)
             {
-                LastError = "Could not recreate the GPU capture device: " + ex.Message;
+                LastError = "GPU capture could not be restarted: " + ex.Message;
                 return false;
             }
         }
@@ -340,7 +338,7 @@ namespace SyncBox.Services
 
             if (_targets.Count == 0)
             {
-                throw new InvalidOperationException("The GPU reported no outputs that support desktop duplication.");
+                throw new InvalidOperationException("No display supported GPU capture.");
             }
 
             ApplyBounds();
@@ -450,7 +448,7 @@ namespace SyncBox.Services
 
             if (!TryRecreate())
             {
-                LastError = "Desktop duplication stopped delivering frames and could not be rebuilt. Switch to CPU capture if this keeps happening.";
+                LastError = "Screen capture stopped and could not be restarted. Choose CPU capture in Settings.";
             }
         }
 

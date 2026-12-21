@@ -149,10 +149,10 @@ namespace SyncBox.Tests
                     else
                     {
                         PumpUntil(
-                            () => viewModel.MessageText.Contains("window(s) available", StringComparison.Ordinal),
+                            () => viewModel.MessageText.Contains("Found", StringComparison.Ordinal),
                             TimeSpan.FromSeconds(20));
 
-                        if (!viewModel.MessageText.Contains("window(s) available", StringComparison.Ordinal))
+                        if (!viewModel.MessageText.Contains("Found", StringComparison.Ordinal))
                         {
                             failures.Add("Window enumeration never reported a result. Message: '" + viewModel.MessageText + "'.");
                         }

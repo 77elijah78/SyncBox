@@ -412,7 +412,7 @@ namespace SyncBox.ViewModels
 
         public string DeviceEndpointValue => UseWifi
             ? (string.IsNullOrWhiteSpace(IpAddress) ? "Auto-find" : $"{IpAddress}:{Port}")
-            : (string.IsNullOrWhiteSpace(ComPort) ? "Auto (1M)" : ComPort);
+            : (string.IsNullOrWhiteSpace(ComPort) ? "Auto" : ComPort);
 
         /// <summary>
         /// One line that explains the link. Wi-Fi is the firmware's Telnet server on TCP
@@ -429,7 +429,7 @@ namespace SyncBox.ViewModels
 
         public string SidebarDeviceAddress => UseWifi
             ? DeviceEndpointValue
-            : (string.IsNullOrWhiteSpace(ComPort) ? "USB 1M baud" : ComPort);
+            : (string.IsNullOrWhiteSpace(ComPort) ? "USB" : ComPort);
 
         public string LedModeShort => UseMusicMode ? "Music Equalizer" : "Screen Capture";
 
@@ -1005,7 +1005,7 @@ namespace SyncBox.ViewModels
                 }
 
                 SelectedWindow = previous is not null && ActiveWindows.Contains(previous) ? previous : null;
-                Message($"{ActiveWindows.Count} window(s) available.");
+                Message($"Found {ActiveWindows.Count} windows.");
             });
         }
 
@@ -1110,27 +1110,14 @@ namespace SyncBox.ViewModels
                 DeviceVersionText = linkedVersion!;
             }
 
-            string note;
-            if (link.FirmwareVersion is not null)
-            {
-                note = $"{target.Summary} The Telnet socket answered the status question with \"{link.FirmwareVersion}\" " +
-                       $"and a dim-white test frame was sent; Wi-Fi has no baud rate.";
-            }
-            else if (link.Acknowledged)
-            {
-                note = $"{target.Summary} The Telnet socket answered the status question and a dim-white test frame " +
-                       "was sent; Wi-Fi has no baud rate.";
-            }
-            else if (link.Answered)
-            {
-                note = $"{target.Summary} The Telnet socket answered, but not with the Sync Box banner. " +
-                       "A dim-white test frame was still sent.";
-            }
-            else
-            {
-                note = $"{target.Summary} The Telnet socket is open on {target.Address}:{target.Port}, but the " +
-                       "controller did not answer the status question. A dim-white test frame was sent anyway.";
-            }
+            // One short line for the status bar; the diagnosis stays in NetworkStatusText and on
+            // the Device tab, where it is useful instead of on top of every screen.
+            string note = link.FirmwareVersion is not null
+                ? $"Sync Box {link.FirmwareVersion} connected at {target.Address}."
+                : $"Connected at {target.Address}.";
+            NetworkStatusText = verified
+                ? $"Connected to {target.Address}."
+                : $"Connected to {target.Address}, but it did not answer the status question.";
 
             FinishConnect(transport, note, verified);
 
@@ -1655,7 +1642,7 @@ namespace SyncBox.ViewModels
 
             FinishConnect(
                 transport,
-                $"Controller answered the handshake: {device.FirmwareVersion} on {device.PortName} at {device.BaudRate:N0} baud.",
+                $"{device.FirmwareVersion} connected on {device.PortName}.",
                 verified: true);
         }
 
@@ -1720,7 +1707,7 @@ namespace SyncBox.ViewModels
             // One baud rate only, the one the controller is known to speak.
             IReadOnlyList<int> attempts = new[] { LedLimits.FixedBaudRate };
 
-            Post(() => Message($"Scanning {ports.Count} port(s) at {LedLimits.FixedBaudRate:N0} baud for a Sync Box controller..."));
+            Post(() => Message("Looking for the controller on USB..."));
 
             using var budget = new CancellationTokenSource(ScanBudget);
             try
@@ -1855,7 +1842,7 @@ namespace SyncBox.ViewModels
                     Post(() =>
                     {
                         UseGpu = false;
-                        Message($"GPU capture unavailable ({ex.Message}). Falling back to CPU capture.", isError: true);
+                        Message("GPU capture is unavailable; using CPU capture instead.", isError: true);
                     });
                 }
             }
@@ -1947,7 +1934,7 @@ namespace SyncBox.ViewModels
                         screenPixels = new byte[ledCount * 3];
                         frame = new byte[LedProtocol.FrameSize(ledCount)];
                         _sampler.RequestReset();
-                        Post(() => Message($"Layout is now {ledCount} LEDs ({frame.Length} bytes per frame)."));
+                        Post(() => Message($"Layout: {ledCount} LEDs."));
                     }
 
                     if (RequireAck != ackEnabled)
@@ -2126,7 +2113,7 @@ namespace SyncBox.ViewModels
                                 Post(() =>
                                 {
                                     RequireAck = false;
-                                    Message("The controller stopped acknowledging frames, so ACK waiting was turned off. Expected the letter O after every frame.", isError: true);
+                                    Message("The controller stopped answering, so ACK waiting was turned off.", isError: true);
                                 });
                             }
                         }
@@ -2260,7 +2247,7 @@ namespace SyncBox.ViewModels
 
         private static string DescribeSource(IScreenSource source) => source switch
         {
-            GpuScreenCapture gpu => $"{gpu.Name} - {gpu.OutputCount} output(s), {gpu.RecoveryCount} recovery event(s)",
+            GpuScreenCapture gpu => $"{gpu.Name} - {gpu.OutputCount} display(s)",
             _ => source.Name
         };
 
@@ -2464,7 +2451,7 @@ namespace SyncBox.ViewModels
                 await Task.Delay(350);
             }
 
-            Message($"Test pattern sent to {transport.Name}: {ledCount} LEDs flashed white and cleared.");
+            Message("Test pattern sent.");
         }
 
         [RelayCommand]
