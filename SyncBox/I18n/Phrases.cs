@@ -31,6 +31,16 @@ namespace SyncBox.I18n
             ["Scanning the Wi-Fi networks in range..."] = "جست‌وجوی شبکه‌های وای‌فای در دسترس...",
             ["Searching for the SyncBox Wi-Fi network..."] = "جست‌وجوی شبکه وای‌فای SyncBox...",
 
+            // Screen capture. The GPU path can be blinded by a fullscreen game, and the
+            // stream then drops to GDI capture for the rest of the run.
+            ["A fullscreen game hid the desktop from GPU capture, so this stream switched to CPU capture. Start and stop streaming to go back to the GPU."] =
+                "یک بازی تمام‌صفحه دسکتاپ را از دید ضبط GPU پنهان کرد، بنابراین این پخش به ضبط CPU سوییچ شد. برای بازگشت به GPU پخش را متوقف و دوباره شروع کنید.",
+            ["Desktop duplication stopped delivering frames and could not be rebuilt. Switch to CPU capture if this keeps happening."] =
+                "ضبط دسکتاپ دیگر فریمی نمی‌دهد و بازسازی نشد. اگر تکرار شد، در تنظیمات ضبط CPU را انتخاب کنید.",
+            ["The desktop changed (fullscreen game, resolution or display mode)."] =
+                "دسکتاپ تغییر کرد (بازی تمام‌صفحه، تغییر رزولوشن یا حالت نمایش).",
+            ["CPU capture is unavailable: "] = "ضبط CPU در دسترس نیست: ",
+
             // Audio status line.
             ["Ready — press Live preview to test audio, or START to stream to LEDs."] =
                 "آماده — برای آزمایش صدا «پیش‌نمایش زنده» یا برای ارسال به LEDها START را بزنید.",

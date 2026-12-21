@@ -46,6 +46,30 @@ moment:
 * Persian also flips `FlowDirection` to `RightToLeft`, so the sidebar moves to the right
   and every card mirrors with it.
 
+### Persian font file (no installation needed)
+
+Windows ships fonts with Persian glyphs, but they are not the ones you may want. SyncBox
+reads a font straight from a folder, so you can choose the typeface yourself:
+
+1. Copy a Persian font file — `Vazirmatn-Regular.ttf`, `IRANSans.otf`, `Sahel.ttf`, any
+   `.ttf` or `.otf` that contains Persian letters — into:
+
+   ```
+   %LOCALAPPDATA%\SyncBox\Fonts
+   ```
+
+   Paste that path into the address bar of File Explorer and press Enter. The folder is
+   created on the first start, and **Settings → LANGUAGE → OPEN FONTS FOLDER** opens it for
+   you.
+2. Restart SyncBox. The first font file in that folder that contains Persian letters
+   becomes the interface font (`UserFonts.TryApply` in `SyncBox/Services/UserFonts.cs`).
+3. The same card shows which font is in use. Delete the file (or the folder) and restart to
+   go back to the built-in `Segoe UI, Tahoma` list.
+
+A portable copy can also carry its own font: put the file in a `Fonts` folder next to
+`SyncBox.exe`; the `%LOCALAPPDATA%` folder wins when both exist. If the font is missing or
+cannot be read, the app still starts — it just keeps the built-in fonts.
+
 ## LED installation (About tab)
 
 The **About** tab carries a five-step *LED INSTALLATION* card that covers the wiring the
@@ -233,10 +257,20 @@ behaving like a display instead of stacking two gamma curves.
 * **GPU / DXGI** duplicates every display output and samples each one at its own
   virtual-desktop offset, so multi-monitor layouts (including monitors left of or above
   the primary) map correctly. Desktop duplication is re-created automatically when the
-  driver reports `ACCESS_LOST`, `DEVICE_HUNG` or `DEVICE_REMOVED` (resolution changes,
-  monitor swaps, fullscreen toggles).
+  driver reports `ACCESS_LOST`, `DEVICE_HUNG`, `DEVICE_REMOVED` or `DEVICE_RESET`
+  (resolution changes, monitor swaps, fullscreen toggles). `DuplicateOutput` is retried
+  when it answers `E_ACCESSDENIED`, and when every output stays silent for five seconds
+  the duplications are rebuilt (device and outputs are kept when possible), so switching
+  into and out of a game no longer needs a restart.
 * **CPU / GDI** blits the whole virtual desktop into a top-down 32-bit DIB section. It
-  is the fallback when duplication is unavailable.
+  is the fallback when duplication is unavailable, and it follows resolution changes by
+  rebuilding its buffer instead of failing every frame.
+* **Fullscreen games**: some games own the display so completely that DXGI delivers no
+  frames at all. When that lasts and the foreground window covers a whole monitor,
+  SyncBox switches that stream to GDI capture automatically (the message in the status
+  panel says so) — GDI still sees the game, so the LEDs keep updating. Anticheat games
+  that draw through a protected overlay, and the Windows secure desktop (UAC, lock
+  screen), cannot be captured by either backend; that is a Windows limit, not a bug.
 
 Both backends run the same sampler, which clamps every sample coordinate into the
 captured surface, so an off-screen or destroyed target window degrades to full-desktop

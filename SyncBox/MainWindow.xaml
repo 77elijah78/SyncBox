@@ -6,7 +6,7 @@
         Title="Sync Box" Height="790" Width="1160" MinHeight="640" MinWidth="920"
         Background="#161832"
         Foreground="{DynamicResource SyncTextBrush}"
-        FontFamily="{StaticResource SyncFont}"
+        FontFamily="{DynamicResource SyncFont}"
         WindowStartupLocation="CenterScreen"
         SnapsToDevicePixels="True"
         UseLayoutRounding="True"
@@ -1213,6 +1213,28 @@
                                         <TextBlock Text="{loc:Loc L115}"
                                                    FontSize="11.5" Foreground="{DynamicResource SyncFaintBrush}"
                                                    TextWrapping="Wrap" Margin="0,10,0,0" />
+
+                                        <Border Height="1" Background="{DynamicResource SyncBorderBrush}" Margin="0,14,0,0" />
+                                        <TextBlock Text="{loc:Loc L160}"
+                                                   FontSize="11" FontWeight="SemiBold" Margin="0,12,0,0"
+                                                   Foreground="{DynamicResource SyncMutedBrush}" />
+                                        <TextBlock Text="{loc:Loc L161}"
+                                                   FontSize="11.5" Foreground="{DynamicResource SyncFaintBrush}"
+                                                   TextWrapping="Wrap" Margin="0,6,0,0" />
+                                        <TextBox Text="{Binding FontsFolderPath, Mode=OneWay}"
+                                                 IsReadOnly="True" FlowDirection="LeftToRight"
+                                                 Margin="0,8,0,0" />
+                                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                            <TextBlock Text="{loc:Loc L163}" FontSize="11.5"
+                                                       Foreground="{DynamicResource SyncFaintBrush}" />
+                                            <TextBlock Text=" :  " FontSize="11.5"
+                                                       Foreground="{DynamicResource SyncFaintBrush}" />
+                                            <TextBlock Text="{Binding ActiveFontText, Mode=OneWay}" FontSize="11.5"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource SyncMutedBrush}" />
+                                        </StackPanel>
+                                        <Button Content="{loc:Loc L162}" Command="{Binding OpenFontsFolderCommand}"
+                                                HorizontalAlignment="Left" Margin="0,10,0,0" />
                                     </StackPanel>
                                 </Border>
 

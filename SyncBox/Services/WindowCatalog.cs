@@ -58,6 +58,58 @@ namespace SyncBox.Services
         [DllImport("user32.dll")]
         private static extern bool IsWindowVisible(IntPtr hWnd);
 
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr MonitorFromWindow(IntPtr hWnd, uint flags);
+
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO info);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MONITORINFO
+        {
+            public int cbSize;
+            public RECT rcMonitor;
+            public RECT rcWork;
+            public uint dwFlags;
+        }
+
+        private const uint MonitorDefaultToNearest = 2;
+
+        /// <summary>
+        /// True when the window in front covers a whole monitor. Desktop duplication cannot
+        /// see those windows on some drivers, which is why the capture falls back to GDI
+        /// instead of leaving the LEDs frozen.
+        /// </summary>
+        public static bool IsForegroundFullscreen()
+        {
+            IntPtr handle = GetForegroundWindow();
+            if (handle == IntPtr.Zero || !GetWindowRect(handle, out RECT window))
+            {
+                return false;
+            }
+
+            IntPtr monitor = MonitorFromWindow(handle, MonitorDefaultToNearest);
+            if (monitor == IntPtr.Zero)
+            {
+                return false;
+            }
+
+            var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+            if (!GetMonitorInfo(monitor, ref info))
+            {
+                return false;
+            }
+
+            // One pixel of slack: fullscreen windows are sometimes reported a pixel larger.
+            return window.Left <= info.rcMonitor.Left + 1 &&
+                   window.Top <= info.rcMonitor.Top + 1 &&
+                   window.Right >= info.rcMonitor.Right - 1 &&
+                   window.Bottom >= info.rcMonitor.Bottom - 1;
+        }
+
         public static IReadOnlyList<WindowInfo> Enumerate(int ownProcessId)
         {
             var result = new List<WindowInfo>();

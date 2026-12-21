@@ -169,6 +169,10 @@ namespace SyncBox.I18n
             ["L156"] = ("Connected over Wi-Fi but the LEDs stay dark", "با وای‌فای وصل شد اما LEDها روشن نمی‌شوند"),
             ["L157"] = ("The firmware serves the same AF 05 D1 status question over Wi-Fi through a Telnet server on TCP port 23. Keep TELNET PORT at 23 unless the firmware was changed, check that the controller and this PC are on the same router, and allow SyncBox through Windows Firewall on private networks if the connection is refused.", "فرم‌ور همان پرسش وضعیت AF 05 D1 را از طریق وای‌فای روی سرور Telnet و پورت TCP 23 پاسخ می‌دهد. تا وقتی فرم‌ور را تغییر نداده‌اید درگاه Telnet را ۲۳ بگذارید، مطمئن شوید کنترلر و این رایانه روی یک روتر هستند و در صورت رد شدن اتصال، SyncBox را در فایروال ویندوز (شبکه خصوصی) مجاز کنید."),
             ["L158"] = ("Nothing lights up", "هیچ‌چیز روشن نمی‌شود"),
+            ["L160"] = ("PERSIAN FONT", "فونت فارسی"),
+            ["L161"] = ("Persian text uses the Windows fonts until you drop a Persian .ttf or .otf file in the folder below and restart SyncBox. The file is used straight from the folder, so nothing has to be installed.", "متن فارسی تا زمانی که یک فایل .ttf یا .otf فارسی در پوشه زیر نگذارید و SyncBox را دوباره اجرا نکنید با فونت‌های ویندوز نمایش داده می‌شود. فایل مستقیماً از همان پوشه خوانده می‌شود و نیازی به نصب نیست."),
+            ["L162"] = ("OPEN FONTS FOLDER", "باز کردن پوشه فونت"),
+            ["L163"] = ("Current font", "فونت فعلی"),
             ["L159"] = ("Press Test LEDs on Home: the strip should flash white and clear again. If it stays dark, check that Horizontal and Vertical LED counts in Device match your strip, and raise Brightness on Home.", "در خانه «آزمایش LED‌ها» را بزنید: نوار باید سفید شود و دوباره پاک شود. اگر تاریک ماند، بررسی کنید تعداد افقی و عمودی در تب دستگاه با نوار شما بخواند و روشنایی را در خانه بالا ببرید."),
         };
 

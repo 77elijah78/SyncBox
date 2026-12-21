@@ -1822,6 +1822,24 @@ namespace SyncBox.ViewModels
 
         private void SwapAckSignal() => _ackSignal = new SemaphoreSlim(0, 1);
 
+        public string FontsFolderPath => UserFonts.FolderPath;
+
+        public string ActiveFontText => UserFonts.AppliedFamilyName ?? UserFonts.DefaultFontFamilies;
+
+        [RelayCommand]
+        private void OpenFontsFolder()
+        {
+            string folder = UserFonts.EnsureFolder();
+            try
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+            {
+                Message("Could not open " + folder + ": " + ex.Message, isError: true);
+            }
+        }
+
         private IScreenSource OpenScreenSource()
         {
             if (UseGpu)
@@ -1845,6 +1863,38 @@ namespace SyncBox.ViewModels
             var cpu = new CpuScreenCapture();
             Post(() => CaptureInfo = DescribeSource(cpu));
             return cpu;
+        }
+
+        /// <summary>
+        /// Replaces a stalled GPU capture with GDI capture for the rest of this stream. The GPU
+        /// setting itself is untouched, so starting the stream again tries the GPU first.
+        /// </summary>
+        private void TrySwitchToCpuCapture(ref IScreenSource? source, ref string? lastCaptureError)
+        {
+            CpuScreenCapture cpu;
+            try
+            {
+                source?.Dispose();
+                cpu = new CpuScreenCapture();
+            }
+            catch (Exception ex)
+            {
+                lastCaptureError = "CPU capture is unavailable: " + ex.Message;
+                string failure = lastCaptureError;
+                Post(() => Message(failure, isError: true));
+                return;
+            }
+
+            source = cpu;
+            lastCaptureError = null;
+            string label = DescribeSource(cpu);
+            Post(() =>
+            {
+                CaptureInfo = label;
+                Message(
+                    "A fullscreen game hid the desktop from GPU capture, so this stream switched to CPU capture. Start and stop streaming to go back to the GPU.",
+                    isError: true);
+            });
         }
 
         private void RunCaptureLoop(CancellationToken token)
@@ -1878,7 +1928,11 @@ namespace SyncBox.ViewModels
                 long nextFrameDueMs = 0;
                 bool ackEnabled = RequireAck;
                 bool metersActive = false;
+                bool havePixels = false;
+                bool cpuFallbackTried = false;
+                long lastSendMs = 0;
                 string? lastTransportError = null;
+                string? lastCaptureError = null;
 
                 while (!token.IsCancellationRequested)
                 {
@@ -2005,16 +2059,39 @@ namespace SyncBox.ViewModels
                         {
                             frameProduced = _sampler.Sample(surfaces, region, settings, pixels);
                             source.EndFrame();
+                            havePixels |= frameProduced;
+                            lastCaptureError = null;
                         }
                         else
                         {
-                            string? failure = source.LastError;
-                            if (!string.IsNullOrEmpty(failure))
+                            // A single dropped frame used to leave the LEDs frozen. Re-sending
+                            // the last colours keeps the strip alive until capture returns.
+                            if (havePixels)
                             {
+                                long minGap = TargetFps > 0 ? Math.Max(1, 1000 / TargetFps) : 33;
+                                frameProduced = _frameClock.ElapsedMilliseconds - lastSendMs >= minGap;
+                            }
+
+                            string? failure = source.LastError;
+                            if (!string.IsNullOrEmpty(failure) &&
+                                !string.Equals(failure, lastCaptureError, StringComparison.Ordinal))
+                            {
+                                lastCaptureError = failure;
                                 Post(() => Message(failure, isError: true));
                             }
 
-                            if (token.WaitHandle.WaitOne(CaptureRetryDelayMs))
+                            // An exclusive-fullscreen game hides the desktop from DXGI. GDI
+                            // still sees it, so drop to CPU capture rather than stall.
+                            if (!cpuFallbackTried &&
+                                source is GpuScreenCapture gpu &&
+                                gpu.IsStalled &&
+                                WindowCatalog.IsForegroundFullscreen())
+                            {
+                                cpuFallbackTried = true;
+                                TrySwitchToCpuCapture(ref source, ref lastCaptureError);
+                            }
+
+                            if (!frameProduced && token.WaitHandle.WaitOne(CaptureRetryDelayMs))
                             {
                                 break;
                             }
@@ -2026,6 +2103,7 @@ namespace SyncBox.ViewModels
                         LedProtocol.WriteFrame(frame, LedFrameKind.Pixels, ledCount, pixels);
                         transport.Send(frame);
                         frames++;
+                        lastSendMs = _frameClock.ElapsedMilliseconds;
 
                         string? transportError = transport.LastError;
                         if (!string.IsNullOrEmpty(transportError) &&
