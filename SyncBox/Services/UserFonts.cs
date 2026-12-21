@@ -56,24 +56,31 @@ namespace SyncBox.Services
         /// </summary>
         public static bool TryApply()
         {
-            foreach (string folder in CandidateFolders())
+            try
             {
-                foreach (string file in FontFiles(folder))
+                foreach (string folder in CandidateFolders())
                 {
-                    FontFamily? family = TryBuildFamily(file);
-                    if (family is null)
+                    foreach (string file in FontFiles(folder))
                     {
-                        continue;
-                    }
+                        FontFamily? family = TryBuildFamily(file);
+                        if (family is null)
+                        {
+                            continue;
+                        }
 
-                    if (!Apply(family))
-                    {
-                        return false;
-                    }
+                        if (!Apply(family))
+                        {
+                            return false;
+                        }
 
-                    AppliedFilePath = file;
-                    return true;
+                        AppliedFilePath = file;
+                        return true;
+                    }
                 }
+            }
+            catch (Exception)
+            {
+                // A font folder that cannot be read must never stop the app from starting.
             }
 
             return false;

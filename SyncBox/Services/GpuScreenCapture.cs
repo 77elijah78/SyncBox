@@ -217,8 +217,10 @@ namespace SyncBox.Services
                 surfaces = _surfaces;
                 return true;
             }
-            catch (Exception ex) when (ex is COMException or InvalidOperationException or NullReferenceException or ArgumentException)
+            catch (Exception ex)
             {
+                // Any failure here is recoverable by rebuilding, and a capture that throws must
+                // not stop the stream - the LEDs would go dark until the user restarts it.
                 UnmapAll();
                 _recoveries++;
                 bool rebuilt = TryRecreate();
@@ -377,7 +379,7 @@ namespace SyncBox.Services
                         return duplication;
                     }
                 }
-                catch (Exception ex) when (ex is COMException or SharpGen.Runtime.SharpGenException or InvalidOperationException)
+                catch (Exception ex)
                 {
                     if (ex.HResult == EAccessDenied)
                     {
@@ -502,7 +504,7 @@ namespace SyncBox.Services
                     target.Width = w;
                     target.Height = h;
                 }
-                catch (Exception ex) when (ex is COMException or SharpGen.Runtime.SharpGenException or InvalidOperationException)
+                catch (Exception)
                 {
                     return false;
                 }
