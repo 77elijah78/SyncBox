@@ -176,6 +176,13 @@ namespace SyncBox.Tests
                         Check(viewModel.ControllerStatusText.Length > 0, "The controller status line has no text.", failures);
                         Check(!viewModel.IsControllerDetected, "A controller should not be reported before detection.", failures);
                         Check(viewModel.LedPreviewItems.Count == viewModel.TotalLedCount, "Preview was not rebuilt for the new layout.", failures);
+                        Check(viewModel.TopPreviewItems.Count == viewModel.HorizontalLedCount, "The top preview edge does not match the horizontal count.", failures);
+                        Check(viewModel.RightPreviewItems.Count == viewModel.VerticalLedCount, "The right preview edge does not match the vertical count.", failures);
+                        Check(
+                            viewModel.TopPreviewItems.Count + viewModel.RightPreviewItems.Count +
+                            viewModel.BottomPreviewItems.Count + viewModel.LeftPreviewItems.Count == viewModel.TotalLedCount,
+                            "The four preview edges do not add up to the LED ring.",
+                            failures);
                         Check(viewModel.FrameByteSize == Services.LedProtocol.FrameSize(viewModel.TotalLedCount), "Frame byte size does not match the protocol.", failures);
                         Check(viewModel.SettingsPath.Length > 0, "No settings path was resolved.", failures);
                         Check(viewModel.WifiStatusText.Length > 0, "The Wi-Fi status line has no text.", failures);

@@ -74,6 +74,7 @@ namespace SyncBox.ViewModels
         [NotifyPropertyChangedFor(nameof(IsSyncActive))]
         [NotifyPropertyChangedFor(nameof(HeroSyncButtonText))]
         [NotifyPropertyChangedFor(nameof(HeroSyncIcon))]
+        [NotifyPropertyChangedFor(nameof(CanClickPreviewLeds))]
         private bool isStreaming;
 
         [ObservableProperty]
@@ -363,6 +364,17 @@ namespace SyncBox.ViewModels
 
         public ObservableCollection<LedPreviewItem> LedPreviewItems { get; }
 
+        // The preview is drawn as a monitor with the strip around it, so each edge reads its
+        // own slice of LedPreviewItems. Bottom and left are reversed because the strip runs
+        // clockwise: their leftmost/topmost cell is the highest index.
+        public ObservableCollection<LedPreviewItem> TopPreviewItems { get; } = new();
+
+        public ObservableCollection<LedPreviewItem> RightPreviewItems { get; } = new();
+
+        public ObservableCollection<LedPreviewItem> BottomPreviewItems { get; } = new();
+
+        public ObservableCollection<LedPreviewItem> LeftPreviewItems { get; } = new();
+
         public const int PreviewBarCount = 28;
 
         /// <summary>Bars drawn by the Home visualizer strip.</summary>
@@ -462,6 +474,9 @@ namespace SyncBox.ViewModels
                 : string.IsNullOrWhiteSpace(ComPort)
                     ? "Controller detected"
                     : $"Sync Box on {ComPort}";
+
+        /// <summary>The preview cells are only clickable while the capture is not driving them.</summary>
+        public bool CanClickPreviewLeds => !IsStreaming;
 
         public bool CanStart() => IsConnected && !IsStreaming && !IsBusy;
 
@@ -859,7 +874,9 @@ namespace SyncBox.ViewModels
             VerticalLedCount = LedLimits.Clamp(sanitized.VerticalLedCount);
             ComPort = sanitized.ComPort;
             IpAddress = sanitized.IpAddress;
-            Port = LedLimits.IsValidPort(sanitized.Port) ? sanitized.Port : TcpDiscovery.DefaultPort;
+            // There is no port field any more: the firmware serves its Telnet server on 23, so
+            // a stale value in an old settings file must not block the automatic connect.
+            Port = TcpDiscovery.DefaultPort;
             GlobalBrightness = Math.Clamp(sanitized.Brightness, 0.0, 1.0);
             Gamma = Math.Clamp(sanitized.Gamma, 0.2, 5.0);
             Saturation = Math.Clamp(sanitized.Saturation, 0.0, 3.0);
@@ -1047,9 +1064,9 @@ namespace SyncBox.ViewModels
 
             if (target is null)
             {
-                string message = automatic
-                    ? $"No Sync Box answered on {IpAddress}:{Port} yet. Check that the controller is powered on and on the same network, then press CONNECT."
-                    : $"No controller answered the status question on {IpAddress}:{Port}. Check the address and the Telnet port, then press CONNECT again.";
+                // The address is never typed in: the search tries the remembered address, the
+                // network sweep and the controller's own access point before giving up.
+                string message = "No Sync Box answered. Check that the controller is powered on and on the same router, then press CONNECT again.";
                 NetworkStatusText = message;
                 StatusText = Translator.S("No controller");
                 Message(message, isError: true);
@@ -1786,6 +1803,7 @@ namespace SyncBox.ViewModels
             _sampler.Configure(HorizontalLedCount, VerticalLedCount);
             _sampler.RequestReset();
             _equalizer.RequestReset();
+            ClearManualPreviewLeds();
 
             var cancellation = new CancellationTokenSource();
             _cancellation = cancellation;
@@ -2276,6 +2294,47 @@ namespace SyncBox.ViewModels
             {
                 LedPreviewItems.Add(new LedPreviewItem(LedPreviewItems.Count));
             }
+
+            RebuildPreviewEdges();
+        }
+
+        /// <summary>Splits the flat clockwise list into the four strips drawn around the monitor.</summary>
+        private void RebuildPreviewEdges()
+        {
+            int horizontal = Math.Max(0, HorizontalLedCount);
+            int vertical = Math.Max(0, VerticalLedCount);
+
+            FillEdge(TopPreviewItems, 0, horizontal, reverse: false);
+            FillEdge(RightPreviewItems, horizontal, vertical, reverse: false);
+            FillEdge(BottomPreviewItems, horizontal + vertical, horizontal, reverse: true);
+            FillEdge(LeftPreviewItems, (2 * horizontal) + vertical, vertical, reverse: true);
+        }
+
+        private void FillEdge(ObservableCollection<LedPreviewItem> target, int start, int count, bool reverse)
+        {
+            target.Clear();
+
+            int end = Math.Min(LedPreviewItems.Count, start + count);
+            for (int i = start; i < end; i++)
+            {
+                int source = reverse ? start + (end - 1 - i) : i;
+                target.Add(LedPreviewItems[source]);
+            }
+        }
+
+        /// <summary>Drops the hand-lit LEDs before the capture takes the strip over.</summary>
+        private void ClearManualPreviewLeds()
+        {
+            foreach (LedPreviewItem item in LedPreviewItems)
+            {
+                if (!item.IsLit)
+                {
+                    continue;
+                }
+
+                item.IsLit = false;
+                item.SetColor(0, 0, 0);
+            }
         }
 
         private void UpdatePreview(byte[] pixels)
@@ -2285,6 +2344,88 @@ namespace SyncBox.ViewModels
             {
                 LedPreviewItems[i].SetColor(pixels[i * 3], pixels[(i * 3) + 1], pixels[(i * 3) + 2]);
             }
+        }
+
+        /// <summary>
+        /// Lights one LED by hand while nothing is streaming, so the strip can be checked
+        /// segment by segment - click it again and it goes dark.
+        /// </summary>
+        [RelayCommand]
+        private void TogglePreviewLed(LedPreviewItem? item)
+        {
+            if (item is null)
+            {
+                return;
+            }
+
+            if (IsStreaming)
+            {
+                Message("Stop syncing before testing single LEDs - the capture is driving the strip.", isError: true);
+                return;
+            }
+
+            item.IsLit = !item.IsLit;
+            if (item.IsLit)
+            {
+                item.SetColor(200, 200, 200);
+            }
+            else
+            {
+                item.SetColor(0, 0, 0);
+            }
+
+            SendManualPreviewFrame();
+        }
+
+        /// <summary>Clears every LED that was lit by hand. The monitor screen does this when clicked.</summary>
+        [RelayCommand]
+        private void ClearPreviewLeds()
+        {
+            if (IsStreaming)
+            {
+                return;
+            }
+
+            foreach (LedPreviewItem item in LedPreviewItems)
+            {
+                item.IsLit = false;
+                item.SetColor(0, 0, 0);
+            }
+
+            SendManualPreviewFrame();
+        }
+
+        private void SendManualPreviewFrame()
+        {
+            ISyncTransport? transport = _transport;
+            if (!IsConnected || transport is null || IsStreaming)
+            {
+                return;
+            }
+
+            int ledCount = TotalLedCount;
+            if (ledCount <= 0)
+            {
+                return;
+            }
+
+            var pixels = new byte[ledCount * 3];
+            int count = Math.Min(ledCount, LedPreviewItems.Count);
+            for (int i = 0; i < count; i++)
+            {
+                if (!LedPreviewItems[i].IsLit)
+                {
+                    continue;
+                }
+
+                pixels[i * 3] = 200;
+                pixels[(i * 3) + 1] = 200;
+                pixels[(i * 3) + 2] = 200;
+            }
+
+            var frame = new byte[LedProtocol.FrameSize(ledCount)];
+            LedProtocol.WriteFrame(frame, LedFrameKind.Pixels, ledCount, pixels);
+            transport.Send(frame);
         }
 
         [RelayCommand]
@@ -2855,6 +2996,9 @@ namespace SyncBox.ViewModels
         }
 
         public int Index { get; }
+
+        /// <summary>True when the LED was lit by clicking it in the preview.</summary>
+        public bool IsLit { get; set; }
 
         public SolidColorBrush Brush { get; }
 

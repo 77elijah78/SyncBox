@@ -31,6 +31,10 @@ namespace SyncBox.I18n
             ["Scanning the Wi-Fi networks in range..."] = "جست‌وجوی شبکه‌های وای‌فای در دسترس...",
             ["Searching for the SyncBox Wi-Fi network..."] = "جست‌وجوی شبکه وای‌فای SyncBox...",
 
+            // Connecting: the address is found, never typed.
+            ["No Sync Box answered. Check that the controller is powered on and on the same router, then press CONNECT again."] =
+                "هیچ Sync Boxی پاسخ نداد. مطمئن شوید کنترلر روشن است و روی همان روتر قرار دارد، سپس دوباره «اتصال» را بزنید.",
+
             // Screen capture. The GPU path can be blinded by a fullscreen game, and the
             // stream then drops to GDI capture for the rest of the run.
             ["A fullscreen game hid the desktop from GPU capture, so this stream switched to CPU capture. Start and stop streaming to go back to the GPU."] =

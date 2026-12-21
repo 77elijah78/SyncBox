@@ -173,6 +173,9 @@ namespace SyncBox.I18n
             ["L161"] = ("Persian text uses the Windows fonts until you drop a Persian .ttf or .otf file in the folder below and restart SyncBox. The file is used straight from the folder, so nothing has to be installed.", "متن فارسی تا زمانی که یک فایل .ttf یا .otf فارسی در پوشه زیر نگذارید و SyncBox را دوباره اجرا نکنید با فونت‌های ویندوز نمایش داده می‌شود. فایل مستقیماً از همان پوشه خوانده می‌شود و نیازی به نصب نیست."),
             ["L162"] = ("OPEN FONTS FOLDER", "باز کردن پوشه فونت"),
             ["L163"] = ("Current font", "فونت فعلی"),
+            ["L164"] = ("Click an LED to light it on the strip while syncing is stopped. Click the screen to clear them.", "در حالی که پخش متوقف است، روی هر ال‌ای‌دی بزنید تا روی نوار روشن شود. برای پاک کردن همه، روی صفحه بزنید."),
+            ["L165"] = ("Clear the LEDs lit by hand", "پاک کردن ال‌ای‌دی‌هایی که با کلیک روشن شده‌اند"),
+            ["L166"] = ("The Wi-Fi address and Telnet port are found automatically - no IP is needed. CONNECT probes the address used last time, then sweeps the network.", "آدرس وای‌فای و درگاه Telnet خودکار پیدا می‌شوند و نیازی به وارد کردن IP نیست. دکمه اتصال نخست آدرس دفعه قبل را می‌آزماید و سپس شبکه را جست‌وجو می‌کند."),
             ["L159"] = ("Press Test LEDs on Home: the strip should flash white and clear again. If it stays dark, check that Horizontal and Vertical LED counts in Device match your strip, and raise Brightness on Home.", "در خانه «آزمایش LED‌ها» را بزنید: نوار باید سفید شود و دوباره پاک شود. اگر تاریک ماند، بررسی کنید تعداد افقی و عمودی در تب دستگاه با نوار شما بخواند و روشنایی را در خانه بالا ببرید."),
         };
 

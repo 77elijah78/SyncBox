@@ -131,8 +131,8 @@ Addresses that exist only because the router answered ARP for them are dropped.
 Scoring for the controller: `Sync Box` banner **100**, any other answer on the Telnet port
 **92**, host name `SyncBox`/`Sync-Box-V1` style **85-95** (same matching rules as the
 serial path), open port 23 **60**, Espressif MAC **55**, anything else **10**. Devices at or above **80** are
-picked automatically. Choosing a row fills *Controller IP*; *Scan* runs the same lookup
-without connecting. DNS lookups run in parallel with a 200 ms timeout and a 2.5 s budget,
+picked automatically and the address is filled in for you - there is no IP field to type
+into; *Scan* runs the same lookup without connecting. DNS lookups run in parallel with a 200 ms timeout and a 2.5 s budget,
 so a scan finishes in about two seconds.
 
 If the list is much shorter than the router's client list, the wireless network is
@@ -202,7 +202,7 @@ is joined even when its name has nothing to do with SyncBox.
    unprivileged app can still join an open access point;
 4. waits up to 12 s for the association, then reads the IPv4 gateway of the wireless
    adapter and uses it as the controller address. On an ESP-style access point that is
-   `192.168.4.1`, so the *Controller IP* field follows the network automatically.
+   `192.168.4.1`, which is exactly the address the connect step then uses.
 
 Secured access points need their password once. Type it in *Wi-Fi password* (8-63
 characters, stored in `settings.json` next to the other settings) or join the network
@@ -290,7 +290,8 @@ instant **Frost Light / Midnight Dark** theme switch (`IsDarkTheme` in `settings
   path is checked without starting the capture - plus `Calibrate` and `Settings`).
 * **Device** — USB serial / Wi-Fi Telnet (TCP 23) transport selection, controller discovery
   (automatic find + connect in Wi-Fi mode, no baud rate involved), connection & streaming
-  controls, perimeter LED counts, and live LED ring preview.
+  controls, perimeter LED counts, and the LED ring preview drawn around a monitor (see
+  *Perimeter preview* below).
 * **Equalizer** — Real-time 10-band spectrum analyzer, graphic equalizer presets and dB
   faders, input source (`System audio` / `Microphone`), LED visual modes, palettes, and
   audio dynamics.
@@ -321,6 +322,19 @@ drive the LED ring from sound instead of (or alongside) screen pixels:
   * *Screen + audio* — captured screen perimeter colours modulated by equalized band energy and bass punch.
 * **Live preview** tests audio capture, the 10-band spectrum analyzer and the LED ring
   preview inside the app even before a hardware controller is connected.
+
+## Perimeter preview (Home and Equalizer)
+
+The LED ring is drawn the way the strip is really mounted: the four edges of a monitor,
+in the same clockwise order the firmware uses - top left to right, right top to bottom,
+bottom right to left, left bottom to top. The frame of the monitor is sized by the strip,
+so the preview always matches `HORIZONTAL PER EDGE` / `VERTICAL PER EDGE`.
+
+Every cell is a button. While sync is stopped you can click a LED to light that single
+cell (a full-white frame goes to the controller if one is connected), and click the screen
+in the middle to clear everything again. This is the fastest way to find a dead segment
+without starting a capture; once syncing starts the capture takes the strip over and the
+hand-lit cells are cleared.
 
 ## Settings
 
