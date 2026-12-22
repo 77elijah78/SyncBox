@@ -20,64 +20,84 @@ runtimes, and only .NET 8 runs this code. Two publish profiles are in
 
 | Profile | Command | Needs on the target PC |
 | --- | --- | --- |
+| `SelfContained-win-x64` (the installer build) | `dotnet publish SyncBox/SyncBox.csproj -c Release -p:PublishProfile=SelfContained-win-x64` | nothing — the runtime is inside |
 | `FolderProfile` (framework-dependent) | `dotnet publish SyncBox/SyncBox.csproj -c Release -p:PublishProfile=FolderProfile` | **Windows Desktop Runtime 8.0 (x64)** |
-| `SelfContained-win-x64` | `dotnet publish SyncBox/SyncBox.csproj -c Release -p:PublishProfile=SelfContained-win-x64` | nothing — the runtime is inside |
 
 Both produce a single `SyncBox.exe` in `publish/…`, plus the `Fonts` folder when you put a
 font in `SyncBox/Assets/Fonts` (see *Persian font* above). Settings live in
 `%LOCALAPPDATA%\SyncBox\settings.json`, so an update or a reinstall keeps them.
 
-## Installer and the .NET 8 runtime
+## Publish and install (.NET 8)
 
-### Self-contained setup (nothing to install first)
+SyncBox runs on **.NET 8** (`net8.0-windows`). That is not ".NET Framework": Framework
+stopped at 4.8.1 and cannot run this code, so there is no ".NET Framework 8" to install. The
+build used for the installer is **self-contained** — the .NET 8 desktop runtime sits inside
+`SyncBox.exe` — so the setup has no prerequisite page, downloads nothing, works offline and
+runs on a PC that has never seen the .NET SDK.
 
-``` 
-dotnet publish SyncBox/SyncBox.csproj -p:PublishProfile=SelfContained-win-x64
+### 1. Build the payload
+
+```
+powershell -ExecutionPolicy Bypass -File scripts\publish.ps1
 ```
 
-`publish/win-x64-self-contained` can be zipped or fed straight into Inno Setup / WiX /
-Advanced Installer: no prerequisite page, no runtime download, works on a PC that has never
-seen the .NET SDK. The single file is roughly 65-80 MB with `EnableCompressionInSingleFile`;
-the folder form (`-p:PublishSingleFile=false`) is roughly 150-180 MB and starts a little
-faster. Trimming must stay off (`PublishTrimmed=false`) — WPF cannot be trimmed; ReadyToRun
-is a size/speed trade-off (`PublishReadyToRun=true` adds ~40 MB).
+writes `publish/win-x64-self-contained` (`publish/` is git-ignored):
 
-### Framework-dependent setup (small download, one prerequisite)
+| Item | What it is |
+| --- | --- |
+| `SyncBox.exe` | one file, roughly 65-80 MB, runtime and WPF assemblies inside |
+| `Fonts\` | only when a `.ttf`/`.otf` sits in `SyncBox/Assets/Fonts` — it must stay next to the exe |
 
-Use `FolderProfile` and let the installer provide the runtime:
+The script is only a wrapper; the same build by hand is
+`dotnet publish SyncBox/SyncBox.csproj -c Release -p:PublishProfile=SelfContained-win-x64`.
+Useful switches: `-Zip` also writes `artifacts/SyncBox-<version>-win-x64.zip`, `-FolderForm`
+publishes many files instead of one exe (starts slightly faster and avoids unpacking native
+DLLs to `%TEMP%\.net`, for machines where single-file is blocked), `-ReadyToRun` precompiles
+for a faster start at roughly 40 MB more, `-Installer` runs step 2 as well.
 
-* **Visual Studio Installer Project** — project properties → *Prerequisites* → tick
-  **.NET Desktop Runtime 8.0 (x64)**, and choose *Download prerequisites from the same
-  location as my application* for an offline setup. The bootstrapper installs it silently
-  when it is missing.
-* **Inno Setup** — ship `windowsdesktop-runtime-8.0.x-win-x64.exe` (from
-  <https://dotnet.microsoft.com/download/dotnet/8.0>) with your files and run it before the
-  app starts:
+Two settings must not be "optimised": `PublishTrimmed` stays **false** (WPF cannot be
+trimmed, its XAML and reflection paths get cut and the window fails at start), and the
+runtime identifier stays `win-x64` (ARM64 needs its own `-r win-arm64` publish).
 
-  ```ini
-  [Files]
-  Source: "windowsdesktop-runtime-8.0.x-win-x64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
+### 2. Compile the installer
 
-  [Run]
-  Filename: "{tmp}\windowsdesktop-runtime-8.0.x-win-x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Installing .NET 8 Desktop Runtime..."; Check: NeedsDesktopRuntime
+`installer/SyncBox.iss` is a ready Inno Setup 6.3+ script for that payload:
 
-  [Code]
-  function NeedsDesktopRuntime: Boolean;
-  begin
-    { Inno Setup is a 32-bit process, so HKLM64 reads the real 64-bit hive instead of WOW6432Node. }
-    Result := not RegKeyExists(HKLM64,
-      'SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedfx\Microsoft.WindowsDesktop.App');
-  end;
-  ```
+```
+powershell -ExecutionPolicy Bypass -File scripts\publish.ps1 -Installer
+```
 
-  Running the runtime installer even when it is already there is harmless (it exits without
-  changes), so the `Check` is only there to keep the progress page short.
+or, with Inno Setup installed,
+`"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\SyncBox.iss`. Either way the
+result is `artifacts/SyncBox-<version>-setup.exe`.
+
+The script installs into `Program Files\SyncBox` (or a per-user folder if the user picks
+one, avoiding UAC), adds a Start-menu entry and an optional desktop icon, launches SyncBox
+once at the end, and refuses anything older than Windows 10 1607 or non-x64 hardware.
+Settings and the optional fallback font in `%LOCALAPPDATA%\SyncBox` are left in place on
+uninstall, so upgrading keeps the controller port, language and Wi-Fi password.
+
+Any other packager works too — the payload folder is plain files; WiX, Advanced Installer
+and a plain ZIP all just copy it.
+
+### If you would rather not bundle the runtime
+
+`FolderProfile` produces a ~2 MB exe instead, and the machine then needs **Windows Desktop
+Runtime 8.0 (x64)** (<https://dotnet.microsoft.com/download/dotnet/8.0>). Install it first:
+in a Visual Studio Installer Project tick that runtime under *Prerequisites*; in Inno Setup
+ship `windowsdesktop-runtime-8.0.x-win-x64.exe` and run it with `/install /quiet /norestart`
+from a `[Run]` entry guarded by
+`not RegKeyExists(HKLM64, 'SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedfx\Microsoft.WindowsDesktop.App')`
+(`HKLM64`, because Inno is a 32-bit process and plain `HKLM` would look in `WOW6432Node`).
+This trades the bigger download for a smaller one plus a failure mode, which is why the
+installer here does not use it.
 
 ### What to write on the download page
 
 * Windows 10 (1607 or newer) or Windows 11, 64-bit. .NET 8 does not run on Windows 7 or 8.1,
   even though `app.manifest` still lists the older `supportedOS` ids.
-* ARM64 needs its own publish (`-r win-arm64`); the profiles here are `win-x64`.
+* Nothing to install first: the runtime is inside the app.
+* ARM64 (Snapdragon/Windows on ARM) needs its own `-r win-arm64` publish; this one is x64.
 * USB needs the CH340/CP2102/FTDI driver that Windows Update installs on its own; Wi-Fi needs
   the controller and the PC on the same router.
 
