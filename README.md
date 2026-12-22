@@ -344,7 +344,12 @@ in the same clockwise order the firmware uses - top left to right, right top to 
 bottom right to left, left bottom to top. The frame of the monitor is sized by the strip,
 so the preview always matches `HORIZONTAL PER EDGE` / `VERTICAL PER EDGE`.
 
-Every cell is a button. While sync is stopped you can click a LED to light that single
+Cells are laid out in code from the real LED count, not scaled by a `Viewbox`: the pitch
+comes from the card width, cells stay on whole pixels, and once the strip is long enough
+that a gap or a border would fall below a pixel they are dropped, so a 300-LED ring reads
+as a clean continuous band instead of a smeared one.
+
+Every cell is clickable. While sync is stopped you can click a LED to light that single
 cell (a full-white frame goes to the controller if one is connected), and click the screen
 in the middle to clear everything again. This is the fastest way to find a dead segment
 without starting a capture; once syncing starts the capture takes the strip over and the
