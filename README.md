@@ -14,8 +14,72 @@ dotnet test SyncBox.Tests/SyncBox.Tests.csproj
 dotnet run --project SyncBox/SyncBox.csproj
 ```
 
-Framework-dependent `net8.0-windows`, self-contained single-file publish profile in
-`SyncBox/Properties/PublishProfiles/FolderProfile.pubxml` (output: `publish/win-x64`).
+The app targets `net8.0-windows` — **.NET 8**, not ".NET Framework 4.x": those are different
+runtimes, and only .NET 8 runs this code. Two publish profiles are in
+`SyncBox/Properties/PublishProfiles`:
+
+| Profile | Command | Needs on the target PC |
+| --- | --- | --- |
+| `FolderProfile` (framework-dependent) | `dotnet publish SyncBox/SyncBox.csproj -c Release -p:PublishProfile=FolderProfile` | **Windows Desktop Runtime 8.0 (x64)** |
+| `SelfContained-win-x64` | `dotnet publish SyncBox/SyncBox.csproj -c Release -p:PublishProfile=SelfContained-win-x64` | nothing — the runtime is inside |
+
+Both produce a single `SyncBox.exe` in `publish/…`, plus the `Fonts` folder when you put a
+font in `SyncBox/Assets/Fonts` (see *Persian font* above). Settings live in
+`%LOCALAPPDATA%\SyncBox\settings.json`, so an update or a reinstall keeps them.
+
+## Installer and the .NET 8 runtime
+
+### Self-contained setup (nothing to install first)
+
+``` 
+dotnet publish SyncBox/SyncBox.csproj -p:PublishProfile=SelfContained-win-x64
+```
+
+`publish/win-x64-self-contained` can be zipped or fed straight into Inno Setup / WiX /
+Advanced Installer: no prerequisite page, no runtime download, works on a PC that has never
+seen the .NET SDK. The single file is roughly 65-80 MB with `EnableCompressionInSingleFile`;
+the folder form (`-p:PublishSingleFile=false`) is roughly 150-180 MB and starts a little
+faster. Trimming must stay off (`PublishTrimmed=false`) — WPF cannot be trimmed; ReadyToRun
+is a size/speed trade-off (`PublishReadyToRun=true` adds ~40 MB).
+
+### Framework-dependent setup (small download, one prerequisite)
+
+Use `FolderProfile` and let the installer provide the runtime:
+
+* **Visual Studio Installer Project** — project properties → *Prerequisites* → tick
+  **.NET Desktop Runtime 8.0 (x64)**, and choose *Download prerequisites from the same
+  location as my application* for an offline setup. The bootstrapper installs it silently
+  when it is missing.
+* **Inno Setup** — ship `windowsdesktop-runtime-8.0.x-win-x64.exe` (from
+  <https://dotnet.microsoft.com/download/dotnet/8.0>) with your files and run it before the
+  app starts:
+
+  ```ini
+  [Files]
+  Source: "windowsdesktop-runtime-8.0.x-win-x64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
+
+  [Run]
+  Filename: "{tmp}\windowsdesktop-runtime-8.0.x-win-x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Installing .NET 8 Desktop Runtime..."; Check: NeedsDesktopRuntime
+
+  [Code]
+  function NeedsDesktopRuntime: Boolean;
+  begin
+    { Inno Setup is a 32-bit process, so HKLM64 reads the real 64-bit hive instead of WOW6432Node. }
+    Result := not RegKeyExists(HKLM64,
+      'SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedfx\Microsoft.WindowsDesktop.App');
+  end;
+  ```
+
+  Running the runtime installer even when it is already there is harmless (it exits without
+  changes), so the `Check` is only there to keep the progress page short.
+
+### What to write on the download page
+
+* Windows 10 (1607 or newer) or Windows 11, 64-bit. .NET 8 does not run on Windows 7 or 8.1,
+  even though `app.manifest` still lists the older `supportedOS` ids.
+* ARM64 needs its own publish (`-r win-arm64`); the profiles here are `win-x64`.
+* USB needs the CH340/CP2102/FTDI driver that Windows Update installs on its own; Wi-Fi needs
+  the controller and the PC on the same router.
 
 ## LED layout
 
